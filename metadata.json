@@ -1,0 +1,76 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M90HBXMHTJ0J8961RJGPZA1A",
+  "strategy": "manual-commit",
+  "branch": "main",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "ARCHITECTURE.md",
+    "README.md",
+    "html/friends.html",
+    "html/inventory.html",
+    "html/projects.html",
+    "images/weapons/ashwood-spear.svg",
+    "images/weapons/crescent-bow.svg",
+    "images/weapons/ember-axe.svg",
+    "images/weapons/glacier-pike.svg",
+    "images/weapons/iron-axe.svg",
+    "images/weapons/oak-sword.svg",
+    "images/weapons/rusty-dagger.svg",
+    "images/weapons/solar-greatsword.svg",
+    "images/weapons/thunder-edge.svg",
+    "images/weapons/void-scythe.svg",
+    "images/weapons/yew-bow.svg",
+    "index.html",
+    "js/card.js",
+    "js/friends.js",
+    "js/home.js",
+    "js/inventory.js",
+    "js/projects.js",
+    "js/proofs.js",
+    "js/pwa.js",
+    "js/render.js",
+    "js/rules.js",
+    "js/storage.js",
+    "js/ui.js",
+    "js/weapons.js",
+    "manifeste.json",
+    "style.css",
+    "sw.js",
+    "tests/app.test.js",
+    "tests/card.test.js",
+    "tests/rules.test.js",
+    "tests/storage.test.js",
+    "tests/weapons.test.js"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 114,
+    "cache_creation_tokens": 798744,
+    "cache_read_tokens": 15685552,
+    "output_tokens": 299530,
+    "api_call_count": 56
+  },
+  "redaction": {
+    "replacements": 11,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
