@@ -1,0 +1,75 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M90RR6TCR9PYE2F4M4BF8F79",
+  "strategy": "manual-commit",
+  "branch": "main",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "ARCHITECTURE.md",
+    "fonts/Cinzel.ttf",
+    "fonts/OFL.txt",
+    "html/friends.html",
+    "html/inventory.html",
+    "html/projects.html",
+    "images/icons/armory.svg",
+    "images/icons/gear.svg",
+    "images/icons/guild.svg",
+    "images/icons/hero.svg",
+    "images/icons/quests.svg",
+    "index.html",
+    "js/card.js",
+    "js/friends.js",
+    "js/fx.js",
+    "js/home.js",
+    "js/inventory.js",
+    "js/projects.js",
+    "js/render.js",
+    "js/rules.js",
+    "js/storage.js",
+    "js/ui.js",
+    "manifeste.json",
+    "style.css",
+    "sw.js",
+    "tests/app.test.js",
+    "tests/card.test.js",
+    "tests/rules.test.js",
+    "tests/storage.test.js"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 168,
+    "cache_creation_tokens": 279706,
+    "cache_read_tokens": 15820610,
+    "output_tokens": 127574,
+    "api_call_count": 82,
+    "subagent_tokens": {
+      "input_tokens": 338,
+      "cache_creation_tokens": 1152688,
+      "cache_read_tokens": 7563796,
+      "output_tokens": 153635,
+      "api_call_count": 169
+    }
+  },
+  "redaction": {
+    "replacements": 24,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 24,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
