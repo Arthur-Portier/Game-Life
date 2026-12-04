@@ -1,6 +1,184 @@
-import {load } from "./storage.js"
-import { renderPlayer } from "./render.js";
+import { load, save, hasSavedState, normalizeState, makeId } from "./storage.js";
+import { todayString, weaponCounts } from "./rules.js";
+import { renderPlayer, assetUrl, habitRow, el } from "./render.js";
+import { setHabitDay, showToast } from "./ui.js";
+import { loadAvatar, saveAvatar, deleteAvatar } from "./proofs.js";
+import { weapons } from "./weapons.js";
+import { setupApp } from "./pwa.js";
 
+const firstLaunch = !hasSavedState(); // à lire AVANT load(), qui sauvegarde
 const state = load();
 
-renderPlayer(state);
+const DEFAULT_PICTURE = "images/Code_Generated_Imagev2.jpg";
+
+//#region render
+
+function render(){
+    renderPlayer(state);
+    const nickname = document.getElementById("nickname");
+    nickname.textContent = state.nickname;
+    nickname.hidden = state.nickname === "";
+    renderEquipped();
+    renderToday();
+}
+
+// « Juste moi avec mes stuffs » (DESIGN.md) : l'arme équipée s'affiche à côté du perso.
+function renderEquipped(){
+    const image = document.getElementById("equipped");
+    const weapon = weapons.find(candidate => candidate.id === state.equipped);
+    const owned = weapon !== undefined && weaponCounts(state.inventory).has(weapon.id);
+    image.hidden = !owned;
+    if (owned){
+        image.src = assetUrl(weapon.image);
+        image.alt = weapon.name;
+    }
+}
+
+// Les habitudes de tous les projets, à cocher d'un geste chaque jour.
+function renderToday(){
+    const today = todayString(new Date());
+    const rows = state.projects.flatMap(project => project.habits.map(habit =>
+        habitRow(habit, today, (date, done) => setHabitDay(state, project, habit, date, done, render))));
+    document.getElementById("today-habits").replaceChildren(...rows);
+    document.getElementById("today-empty").hidden = rows.length > 0;
+}
+
+// La photo du perso vient d'IndexedDB (async) : on la charge à part, sans bloquer render().
+let avatarUrl = null;
+
+async function renderAvatar(){
+    let blob;
+    try {
+        blob = await loadAvatar();
+    }
+    catch (error){
+        console.warn(error); // IndexedDB indisponible : on garde l'image par défaut
+    }
+    if (avatarUrl !== null){
+        URL.revokeObjectURL(avatarUrl); // libère l'ancienne image en mémoire
+        avatarUrl = null;
+    }
+    if (blob){
+        avatarUrl = URL.createObjectURL(blob);
+    }
+    document.getElementById("avatar").src = avatarUrl ?? assetUrl(DEFAULT_PICTURE);
+}
+
+//#endregion
+
+//#region settings : nom, surnom, photo, sauvegarde
+
+const settings = document.getElementById("settings-dialog");
+const settingsForm = document.getElementById("settings-form");
+
+document.getElementById("open-settings").addEventListener("click", openSettings);
+document.getElementById("close-settings").addEventListener("click", () => settings.close());
+
+function openSettings(){
+    settingsForm.elements["name"].value = state.name;
+    settingsForm.elements["nickname"].value = state.nickname;
+    settings.showModal();
+}
+
+settingsForm.addEventListener("submit", () => {
+    const data = new FormData(settingsForm);
+    state.name = data.get("name").trim() || "Player";
+    state.nickname = data.get("nickname").trim();
+    save(state);
+    render();
+    document.getElementById("welcome").hidden = true;
+    showToast("Saved ✓");
+});
+
+document.getElementById("avatar-input").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file === undefined){
+        return;
+    }
+    try {
+        await saveAvatar(file);
+        await renderAvatar();
+        showToast("Picture updated 📸");
+    }
+    catch (error){
+        console.error(error);
+        showToast("Couldn't save the picture 😕");
+    }
+});
+
+document.getElementById("reset-avatar").addEventListener("click", async () => {
+    try {
+        await deleteAvatar();
+        await renderAvatar();
+        showToast("Default picture back");
+    }
+    catch (error){
+        console.error(error);
+    }
+});
+
+// Export : un fichier JSON avec tout le state. Sur iPhone, le menu de partage
+// propose « Enregistrer dans Fichiers » ; ailleurs, on le télécharge.
+document.getElementById("export-backup").addEventListener("click", async () => {
+    const file = new File([JSON.stringify(state, null, 2)], `gamelife-${todayString(new Date())}.json`,
+        { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] })){
+        try {
+            await navigator.share({ files: [file] });
+            return;
+        }
+        catch (error){
+            if (error.name === "AbortError"){
+                return; // menu de partage fermé par l'utilisateur
+            }
+        }
+    }
+    const url = URL.createObjectURL(file);
+    const link = el("a");
+    link.href = url;
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// Import : on vérifie que c'est bien une sauvegarde GameLife, on la normalise
+// (elle vient peut-être d'une ancienne version), puis on recharge la page.
+document.getElementById("import-input").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file === undefined){
+        return;
+    }
+    let saved;
+    try {
+        saved = JSON.parse(await file.text());
+    }
+    catch {
+        saved = null;
+    }
+    if (saved === null || typeof saved !== "object" || !Array.isArray(saved.projects)){
+        showToast("That's not a GameLife backup 🤔");
+        return;
+    }
+    if (!confirm("Replace ALL your current data with this backup?")){
+        return;
+    }
+    save(normalizeState(saved, makeId));
+    location.reload();
+});
+
+//#endregion
+
+render();
+renderAvatar();
+setupApp(render);
+
+// Premier lancement (ton ami qui installe l'app) : on demande tout de suite son nom.
+if (firstLaunch){
+    document.getElementById("welcome").hidden = false;
+    openSettings();
+    settingsForm.elements["name"].value = ""; // champ vide : il tape son nom directement
+}

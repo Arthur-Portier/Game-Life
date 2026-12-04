@@ -3,32 +3,51 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Game Life</title>
-    <script type="module" src="../js/projects.js"></script>
+    <meta name="theme-color" content="#12141c">
+    <title>Game Life · Friends</title>
+    <script type="module" src="../js/friends.js"></script>
     <link rel="stylesheet" href="../style.css">
     <link rel="manifest" href="../manifeste.json">
+    <link rel="icon" href="../images/gojo-192.png">
     <link rel="apple-touch-icon" href="../images/gojo-192.png">
 </head>
 <body>
     <main>
-        <h1 id="name"></h1>
-        <h2 id="level"></h2>
-        <div id="piste">
-            <div id="remplissage"></div>
+        <header class="player">
+            <h1 id="name"></h1>
+            <h2 id="level"></h2>
+            <div id="piste">
+                <div id="remplissage"></div>
+            </div>
+            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
+        </header>
+        <div class="scroll">
+            <section class="panel">
+                <h3>My card</h3>
+                <p class="hint">Send it to a friend: they paste it in their GameLife to see your level, projects and streaks. Send a new one whenever you progress.</p>
+                <button id="share-card" class="primary" type="button">Share my card</button>
+                <details id="my-code-details">
+                    <summary>Show the code</summary>
+                    <textarea id="my-code" readonly rows="4" aria-label="My card code"></textarea>
+                </details>
+            </section>
+            <section class="panel">
+                <h3>Add a friend</h3>
+                <form id="friend-form">
+                    <textarea name="code" rows="3" required placeholder="Paste your friend's card here (GL1.…)" aria-label="Friend's card code"></textarea>
+                    <button type="submit">Add friend</button>
+                </form>
+            </section>
+            <h3 class="section-title">Friends</h3>
+            <p id="no-friends" class="empty">No friend yet.</p>
+            <ul id="friends-list" class="cards"></ul>
         </div>
-        <h2 id="xp"></h2>
-        <button id="new-project">Create new project</button>
-        <dialog id="project-dialog">
-            <form id="project-form" method="dialog">
-            <label>Title <input name="title" required></label>
-            <label>Steps <textarea name="steps" required></textarea></label>
-            <label>Deadline <input name="due" type="date" required></label>
-            <button id="confirm-project-creation" type="submit">Submit</button>
-            <button id="cancel-project-creation" type="button">Cancel</button>
-            </form>
-        </dialog>
-        <ul id="projects-steps"></ul>
-        <a href="../index.html">Back</a>
+        <nav class="onglets">
+            <a href="../index.html"><span aria-hidden="true">🏠</span>Home</a>
+            <a href="projects.html"><span aria-hidden="true">🎯</span>Projects</a>
+            <a href="friends.html" aria-current="page"><span aria-hidden="true">👥</span>Friends</a>
+            <a href="inventory.html"><span aria-hidden="true">🎒</span>Inventory</a>
+        </nav>
     </main>
 </body>
 </html>

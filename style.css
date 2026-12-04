@@ -6,8 +6,12 @@
     --text: #f1f2f6;
     --muted: #9aa1b8;
     --accent: #4ade80;
+    --accent-pressed: #22c55e;
     --late: #f87171;
     --today: #fbbf24;
+    --rare-3: #60a5fa;
+    --rare-4: #c084fc;
+    --rare-5: #fbbf24;
     --radius: 14px;
     color-scheme: dark;
     overscroll-behavior: none;
@@ -15,15 +19,23 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* hidden doit gagner même quand une autre règle donne un display à l'élément
+   (sinon un <img hidden class="equipped"> resterait visible) */
+[hidden] { display: none !important; }
+
 body {
     margin: 0;
     background-color: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
 }
+
+h1, h2, h3, h4, p { margin: 0; }
 
 /* Un écran = exactement la hauteur visible, en colonne */
 main {
+    position: relative;
     height: 100dvh;
     max-width: 480px;
     margin: 0 auto;
@@ -31,23 +43,54 @@ main {
     flex-direction: column;
     gap: 10px;
     padding: 16px;
+    padding-top: max(16px, env(safe-area-inset-top));
     padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
-h1, h2 { margin: 0; text-align: center; }
-
-#name { font-size: 1.6rem; }
-
-#level {
-    font-size: 1.1rem;
-    color: var(--accent);
+/* La page ne défile jamais : seule cette zone défile */
+.scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-#xp {
-    font-size: 0.9rem;
-    font-weight: normal;
-    color: var(--muted);
+.scroll > * { flex-shrink: 0; }
+
+/* ---------- En-tête du joueur (toutes les pages) ---------- */
+
+/* Pages secondaires : compact, nom à gauche et niveau à droite */
+.player {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 6px 12px;
 }
+
+.player h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+
+#level { font-size: 1rem; color: var(--accent); }
+
+#piste, .stats { grid-column: 1 / -1; }
+
+/* Accueil : le même en-tête, centré et en grand.
+   align-items: stretch annule le "baseline" hérité de .player : sinon, en colonne,
+   chaque ligne prend juste la largeur de son texte et se colle à gauche. */
+.player.hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    text-align: center;
+}
+
+.hero h1 { font-size: 1.6rem; padding: 0 44px; }
+
+.hero #level { font-size: 1.1rem; }
+
+#nickname { margin-top: -6px; color: var(--muted); font-style: italic; }
 
 #piste {
     height: 14px;
@@ -58,35 +101,35 @@ h1, h2 { margin: 0; text-align: center; }
 }
 
 #remplissage {
+    width: 0;
     height: 100%;
     background-color: var(--accent);
     border-radius: 999px;
-    transition: 0.5s ease-out;
+    transition: width 0.5s ease-out;
 }
 
-/* Accueil : l'image prend toute la place qui reste */
-.picture {
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    object-fit: contain;
-}
-
-/* Barre d'onglets en bas : les 3 liens se partagent la largeur */
-.onglets {
+.stats {
     display: flex;
-    gap: 10px;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    color: var(--muted);
 }
 
-.onglets a { flex: 1; }
+#wallet { color: var(--text); font-weight: 600; }
+
+/* Monnaie négative : tu as décoché des étapes après avoir dépensé (une « dette ») */
+#wallet.debt { color: var(--late); }
+
+/* ---------- Boutons ---------- */
 
 /* Liens et boutons qui ressemblent à des boutons d'app */
-main > a, .onglets a, button {
+button, .button {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     min-height: 48px;
-    padding: 10px;
+    padding: 10px 14px;
     border: none;
     border-radius: var(--radius);
     background-color: var(--surface);
@@ -95,75 +138,282 @@ main > a, .onglets a, button {
     font-weight: 600;
     text-align: center;
     text-decoration: none;
+    cursor: pointer;
 }
 
-main > a:active, .onglets a:active, button:active { background-color: var(--surface-2); }
+button:active, .button:active { background-color: var(--surface-2); }
 
-#new-project, #confirm-project-creation {
-    background-color: var(--accent);
-    color: var(--bg);
+button:disabled { opacity: 0.45; cursor: default; }
+
+.primary { background-color: var(--accent); color: var(--bg); }
+
+.primary:active { background-color: var(--accent-pressed); }
+
+.danger { background-color: transparent; color: var(--late); }
+
+/* Petits boutons arrondis dans les cartes */
+.chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background-color: var(--surface-2);
+    font-size: 0.85rem;
 }
 
-/* Projets : la page ne défile pas, seule la liste défile */
-#projects-steps {
+.chip.danger { background-color: transparent; }
+
+/* Bouton rond avec juste une icône */
+.icon-button {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    background-color: transparent;
+    font-size: 1.1rem;
+}
+
+.icon-button.small { width: 34px; height: 34px; font-size: 0.9rem; }
+
+.corner {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    z-index: 1;
+}
+
+.row { display: flex; gap: 8px; }
+
+.row > * { flex: 1; }
+
+/* ---------- Barre d'onglets en bas, la même sur toutes les pages ---------- */
+
+.onglets { display: flex; gap: 6px; }
+
+.onglets a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.onglets a span { font-size: 1.3rem; }
+
+.onglets a[aria-current="page"] { background-color: var(--surface-2); color: var(--accent); }
+
+.onglets a:active { background-color: var(--surface-2); }
+
+/* ---------- Accueil ---------- */
+
+/* Le perso prend toute la place qui reste, son arme équipée posée à côté */
+.stage {
+    position: relative;
     flex: 1;
     min-height: 0;
+}
+
+.picture {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.equipped {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 55%;
+    max-width: 38%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 14px rgb(0 0 0 / 0.7));
+}
+
+.today {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 38%;
+    min-height: 0;
+}
+
+.today h3 { font-size: 0.95rem; color: var(--muted); }
+
+#today-habits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     overflow-y: auto;
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
-/* Chaque projet = 2 <li> : le titre (impair) puis ses étapes (pair) → une carte */
-#projects-steps > li:nth-child(odd) {
-    margin-top: 10px;
-    padding: 12px 14px 4px;
+#today-habits li {
+    flex-shrink: 0;
+    padding: 0 12px;
     background-color: var(--surface);
-    border-radius: var(--radius) var(--radius) 0 0;
-    font-weight: 600;
+    border-radius: 12px;
 }
 
-#projects-steps > li:first-child { margin-top: 0; }
+/* ---------- Listes à cocher : étapes et habitudes ---------- */
 
-#projects-steps > li:nth-child(even) {
-    padding: 0 14px 8px;
-    background-color: var(--surface);
-    border-radius: 0 0 var(--radius) var(--radius);
-}
+.checklist { margin: 0; padding: 0; list-style: none; }
 
-#projects-steps ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
+.checklist li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 
-#projects-steps label {
+.checklist label {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 0;
-    color: var(--muted);
+    min-height: 44px;
+    padding: 6px 0;
 }
 
-#projects-steps label:has(input:checked) {
-    text-decoration: line-through;
-    opacity: 0.6;
-}
-
-#projects-steps input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
+.checklist input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
     margin: 0;
     accent-color: var(--accent);
 }
+
+.step label { color: var(--muted); }
+
+.step label:has(input:checked) { text-decoration: line-through; opacity: 0.6; }
+
+.habit-info { display: flex; flex-direction: column; }
+
+.habit-stats { font-size: 0.8rem; color: var(--muted); }
+
+/* Les 7 derniers jours d'une habitude : touche une pastille pour rattraper un oubli */
+.history {
+    flex-basis: 100%;
+    display: flex;
+    gap: 4px;
+    padding: 0 0 8px 32px;
+}
+
+.dot {
+    width: 26px;
+    height: 26px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    background-color: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.65rem;
+}
+
+.dot.done { background-color: var(--accent); color: var(--bg); }
+
+.dot.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- Cartes (projets, amis) ---------- */
+
+.cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card {
+    padding: 12px 14px;
+    background-color: var(--surface);
+    border-radius: var(--radius);
+}
+
+.card-head { display: flex; align-items: center; gap: 8px; }
+
+.card-title { flex: 1; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+
+.card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 2px;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.mini-bar {
+    height: 6px;
+    margin-top: 8px;
+    background-color: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.mini-bar div { height: 100%; background-color: var(--accent); border-radius: 999px; }
+
+.card-subtitle {
+    margin-top: 10px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+}
+
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
 .late-projects { color: var(--late); }
 
 .d-day { color: var(--today); }
 
-/* Fenêtre de création de projet */
+.completed summary { padding: 10px 4px; color: var(--muted); font-weight: 600; cursor: pointer; }
+
+.completed .card { opacity: 0.8; }
+
+.plain-list { margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+
+.plain-list li { padding: 3px 0; overflow-wrap: anywhere; }
+
+/* ---------- Textes d'aide, panneaux ---------- */
+
+.empty, .hint { color: var(--muted); font-size: 0.9rem; }
+
+.empty { padding: 16px; text-align: center; }
+
+.empty a, .hint a { color: var(--accent); }
+
+.center { text-align: center; }
+
+.section-title { margin-top: 4px; font-size: 1rem; }
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background-color: var(--surface);
+    border-radius: var(--radius);
+}
+
+.panel form { display: flex; flex-direction: column; gap: 10px; }
+
+.panel button:not(.primary) { background-color: var(--surface-2); }
+
+.panel summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+
+.panel details textarea { margin-top: 8px; font-size: 12px; font-family: ui-monospace, monospace; }
+
+/* ---------- Fenêtres (dialog) et formulaires ---------- */
+
 dialog {
-    width: min(90vw, 420px);
+    width: min(92vw, 420px);
+    max-height: 88dvh;
     padding: 20px;
     border: none;
     border-radius: var(--radius);
@@ -173,13 +423,13 @@ dialog {
 
 dialog::backdrop { background-color: rgb(0 0 0 / 0.6); }
 
-#project-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
+dialog form { display: flex; flex-direction: column; gap: 12px; }
 
-#project-form label {
+dialog h3 { font-size: 1.15rem; }
+
+dialog h4 { margin-top: 6px; font-size: 0.9rem; color: var(--muted); }
+
+dialog label:not(.button) {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -187,8 +437,12 @@ dialog::backdrop { background-color: rgb(0 0 0 / 0.6); }
     color: var(--muted);
 }
 
+dialog button:not(.primary, .danger), dialog .button { background-color: var(--surface-2); }
+
 /* 16px minimum : en dessous, l'iPhone zoome tout seul sur le champ */
-#project-form input, #project-form textarea {
+input:not([type="checkbox"]), textarea, select {
+    width: 100%;
+    min-height: 44px;
     padding: 10px;
     border: none;
     border-radius: 10px;
@@ -198,7 +452,201 @@ dialog::backdrop { background-color: rgb(0 0 0 / 0.6); }
     font-size: 16px;
 }
 
-#project-form textarea {
-    min-height: 100px;
-    resize: vertical;
+textarea { min-height: 100px; resize: vertical; }
+
+/* Invisible mais toujours cliquable par son <label for> ou par .click() (iPhone compris) */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* ---------- Toast : petit message en bas ---------- */
+
+.toast {
+    position: fixed;
+    inset: auto auto calc(84px + env(safe-area-inset-bottom)) 50%;
+    margin: 0;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 8px 8px 8px 16px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+    animation: toast-in 0.25s ease-out;
+}
+
+.toast.visible { display: flex; }
+
+.toast span { padding: 6px 8px 6px 0; }
+
+.toast button {
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background-color: var(--accent);
+    color: var(--bg);
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translate(-50%, 12px); }
+}
+
+/* ---------- Inventaire ---------- */
+
+.rarity-3 { --rarity: var(--rare-3); }
+.rarity-4 { --rarity: var(--rare-4); }
+.rarity-5 { --rarity: var(--rare-5); }
+
+.gacha { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+
+#pull-hint { font-weight: 600; }
+
+.gacha .primary { flex-shrink: 0; }
+
+.weapon-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.weapon {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    min-height: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 18px 4px 6px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: var(--surface);
+    background: linear-gradient(to top, color-mix(in srgb, var(--rarity) 35%, var(--surface)), var(--surface) 70%);
+}
+
+.weapon img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+
+.weapon-name { font-size: 0.7rem; line-height: 1.2; }
+
+.weapon-stars, .stars { color: var(--rarity); font-size: 0.7rem; letter-spacing: 1px; }
+
+.weapon-count { position: absolute; top: 4px; right: 8px; font-size: 0.75rem; }
+
+.weapon.is-equipped { border-color: var(--accent); }
+
+.weapon.is-equipped::after {
+    content: "Equipped";
+    position: absolute;
+    top: 4px;
+    left: 8px;
+    font-size: 0.6rem;
+    color: var(--accent);
+}
+
+/* Pas encore obtenue : silhouette */
+.weapon.locked:disabled { opacity: 1; }
+
+.weapon.locked img { filter: brightness(0) opacity(0.4); }
+
+.weapon.locked .weapon-name { color: var(--muted); }
+
+.pull-dialog { text-align: center; }
+
+.pull-card {
+    --rarity: var(--rare-3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rarity) 45%, transparent), transparent 70%);
+    animation: reveal 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.pull-card.rarity-4 { --rarity: var(--rare-4); }
+.pull-card.rarity-5 { --rarity: var(--rare-5); }
+
+.pull-card img {
+    height: 200px;
+    max-width: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 16px var(--rarity));
+}
+
+.pull-card .stars { font-size: 1.3rem; }
+
+.badge {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background-color: var(--accent);
+    color: var(--bg);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+@keyframes reveal {
+    from { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+}
+
+/* ---------- Amis ---------- */
+
+.friend-weapon { width: 48px; height: 48px; object-fit: contain; }
+
+.friend-nickname { font-size: 0.85rem; font-style: italic; color: var(--muted); }
+
+.friend-level { color: var(--accent); font-weight: 700; }
+
+/* ---------- Galerie des preuves ---------- */
+
+.gallery { width: min(94vw, 480px); }
+
+.gallery-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.proof img, .proof video {
+    display: block;
+    width: 100%;
+    max-height: 60dvh;
+    object-fit: contain;
+    background-color: #000;
+    border-radius: 10px;
+}
+
+.proof-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+/* Moins d'animations si l'utilisateur l'a demandé dans les réglages du téléphone */
+@media (prefers-reduced-motion: reduce) {
+    #remplissage { transition: none; }
+    .pull-card, .toast { animation: none; }
 }

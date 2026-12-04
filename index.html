@@ -3,26 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#12141c">
     <title>Game Life</title>
     <script type="module" src="js/home.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifeste.json">
+    <link rel="icon" href="images/gojo-192.png">
     <link rel="apple-touch-icon" href="images/gojo-192.png">
 </head>
 <body>
     <main class="screen">
-        <h1 id="name"></h1>
-        <h2 id="level"></h2>
-        <div id="piste">
-            <div id="remplissage"></div>
+        <button id="open-settings" class="icon-button corner" type="button" aria-label="Settings">⚙️</button>
+        <header class="player hero">
+            <h1 id="name"></h1>
+            <p id="nickname"></p>
+            <h2 id="level"></h2>
+            <div id="piste">
+                <div id="remplissage"></div>
+            </div>
+            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
+        </header>
+        <div class="stage">
+            <img id="avatar" class="picture" alt="Me">
+            <img id="equipped" class="equipped" alt="" hidden>
         </div>
-        <h2 id="xp"></h2>
-        <img class="picture" src="images/Code_Generated_Imagev2.jpg" alt="Moi">
+        <section class="today">
+            <h3>Today</h3>
+            <ul id="today-habits" class="checklist"></ul>
+            <p id="today-empty" class="empty" hidden>No habit yet. Add one to a project in <a href="html/projects.html">Projects</a>.</p>
+        </section>
         <nav class="onglets">
-            <a href="html/projects.html">Projects</a>
-            <a href="html/friends.html">Friends</a>
-            <a href="html/inventory.html">Inventory</a>
+            <a href="index.html" aria-current="page"><span aria-hidden="true">🏠</span>Home</a>
+            <a href="html/projects.html"><span aria-hidden="true">🎯</span>Projects</a>
+            <a href="html/friends.html"><span aria-hidden="true">👥</span>Friends</a>
+            <a href="html/inventory.html"><span aria-hidden="true">🎒</span>Inventory</a>
         </nav>
     </main>
+
+    <dialog id="settings-dialog">
+        <form id="settings-form" method="dialog">
+            <h3>Settings</h3>
+            <p id="welcome" class="hint" hidden>Welcome to GameLife! Choose your name to start your adventure.</p>
+            <label>Name <input name="name" required maxlength="24" placeholder="Your name"></label>
+            <label>Nickname <input name="nickname" maxlength="32" placeholder="The Unstoppable"></label>
+            <button class="primary" type="submit">Save</button>
+
+            <h4>Picture</h4>
+            <div class="row">
+                <label class="button" for="avatar-input">Change picture</label>
+                <button id="reset-avatar" type="button">Use default</button>
+            </div>
+            <input id="avatar-input" class="visually-hidden" type="file" accept="image/*">
+
+            <h4>Backup</h4>
+            <p class="hint">Projects, habits, weapons and friends. Photos and videos stay on this phone.</p>
+            <div class="row">
+                <button id="export-backup" type="button">Export</button>
+                <label class="button" for="import-input">Import</label>
+            </div>
+            <input id="import-input" class="visually-hidden" type="file" accept="application/json,.json">
+
+            <button id="close-settings" type="button">Close</button>
+        </form>
+    </dialog>
 </body>
 </html>

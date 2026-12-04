@@ -3,32 +3,82 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Game Life</title>
+    <meta name="theme-color" content="#12141c">
+    <title>Game Life · Projects</title>
     <script type="module" src="../js/projects.js"></script>
     <link rel="stylesheet" href="../style.css">
     <link rel="manifest" href="../manifeste.json">
+    <link rel="icon" href="../images/gojo-192.png">
     <link rel="apple-touch-icon" href="../images/gojo-192.png">
 </head>
 <body>
     <main>
-        <h1 id="name"></h1>
-        <h2 id="level"></h2>
-        <div id="piste">
-            <div id="remplissage"></div>
+        <header class="player">
+            <h1 id="name"></h1>
+            <h2 id="level"></h2>
+            <div id="piste">
+                <div id="remplissage"></div>
+            </div>
+            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
+        </header>
+        <button id="new-project" class="primary" type="button">+ New project</button>
+        <div class="scroll">
+            <p id="no-projects" class="empty" hidden>No project yet. Create your first one: a goal, its steps, a deadline.</p>
+            <ul id="projects-steps" class="cards"></ul>
+            <details id="completed-section" class="completed" hidden>
+                <summary>Completed (<span id="completed-count">0</span>)</summary>
+                <ul id="completed-projects" class="cards"></ul>
+            </details>
         </div>
-        <h2 id="xp"></h2>
-        <button id="new-project">Create new project</button>
-        <dialog id="project-dialog">
-            <form id="project-form" method="dialog">
-            <label>Title <input name="title" required></label>
-            <label>Steps <textarea name="steps" required></textarea></label>
-            <label>Deadline <input name="due" type="date" required></label>
-            <button id="confirm-project-creation" type="submit">Submit</button>
-            <button id="cancel-project-creation" type="button">Cancel</button>
-            </form>
-        </dialog>
-        <ul id="projects-steps"></ul>
-        <a href="../index.html">Back</a>
+        <nav class="onglets">
+            <a href="../index.html"><span aria-hidden="true">🏠</span>Home</a>
+            <a href="projects.html" aria-current="page"><span aria-hidden="true">🎯</span>Projects</a>
+            <a href="friends.html"><span aria-hidden="true">👥</span>Friends</a>
+            <a href="inventory.html"><span aria-hidden="true">🎒</span>Inventory</a>
+        </nav>
     </main>
+
+    <dialog id="project-dialog">
+        <form id="project-form" method="dialog">
+            <h3 id="project-dialog-title">New project</h3>
+            <label>Title <input name="title" required maxlength="60"></label>
+            <label><span>Steps <span class="hint">(one per line)</span></span>
+                <textarea name="steps" placeholder="Bench 70 kg&#10;Bench 75 kg&#10;Bench 80 kg"></textarea>
+            </label>
+            <label>Deadline <input name="due" type="date"></label>
+            <button id="confirm-project-creation" class="primary" type="submit">Save</button>
+            <button id="delete-project" class="danger" type="button" hidden>Delete project</button>
+            <button id="cancel-project-creation" type="button">Cancel</button>
+        </form>
+    </dialog>
+
+    <dialog id="habit-dialog">
+        <form id="habit-form" method="dialog">
+            <h3 id="habit-dialog-title">New habit</h3>
+            <label>Name <input name="title" required maxlength="40" placeholder="Gym"></label>
+            <label>Times per week
+                <select name="perWeek">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                    <option value="7" selected>7 (every day)</option>
+                </select>
+            </label>
+            <p class="hint">+10 XP each day, +150 XP each week you reach your goal. Rest days don't break your streak as long as you reach it.</p>
+            <button class="primary" type="submit">Save</button>
+            <button id="delete-habit" class="danger" type="button" hidden>Delete habit</button>
+            <button id="cancel-habit" type="button">Cancel</button>
+        </form>
+    </dialog>
+
+    <dialog id="gallery-dialog" class="gallery">
+        <h3 id="gallery-title">Proofs</h3>
+        <p id="gallery-empty" class="empty" hidden>No proof yet. Use “📷 Add proof” on the project.</p>
+        <ul id="gallery-list" class="gallery-list"></ul>
+        <button id="close-gallery" type="button">Close</button>
+    </dialog>
 </body>
 </html>
