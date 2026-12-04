@@ -4,7 +4,7 @@ import { renderPlayer, assetUrl, habitRow, el } from "./render.js";
 import { setHabitDay, showToast } from "./ui.js";
 import { loadAvatar, saveAvatar, deleteAvatar } from "./proofs.js";
 import { weapons } from "./weapons.js";
-import { setupApp } from "./pwa.js";
+import { setupApp, appVersion } from "./pwa.js";
 
 const firstLaunch = !hasSavedState(); // à lire AVANT load(), qui sauvegarde
 const state = load();
@@ -77,6 +77,10 @@ document.getElementById("close-settings").addEventListener("click", () => settin
 function openSettings(){
     settingsForm.elements["name"].value = state.name;
     settingsForm.elements["nickname"].value = state.nickname;
+    // Le numéro du commit installé : compare-le au dernier commit sur GitHub pour savoir si ton téléphone est à jour.
+    appVersion().then(version => {
+        document.getElementById("app-version").textContent = `Version ${version}`;
+    });
     settings.showModal();
 }
 

@@ -7,4 +7,5 @@ Application web installable sur iPhone (Safari → Partager → Sur l'écran d'a
 
 - Lancer en local : `python3 -m http.server`, puis http://localhost:8000
 - Tests : `npm test`
+- Mise en ligne : `git push` (GitHub Actions lance les tests puis publie ; l'app installée se met à jour toute seule)
 - Comment c'est construit, et pourquoi : [ARCHITECTURE.md](ARCHITECTURE.md)

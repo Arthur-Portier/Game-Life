@@ -1,0 +1,51 @@
+# Met GameLife en ligne (GitHub Pages) à chaque push sur main.
+# Ce que ça ajoute par rapport à « publier le dépôt tel quel » :
+# 1. les tests passent d'abord : s'ils échouent, rien n'est publié et ton téléphone garde la version qui marche ;
+# 2. le numéro du commit est écrit dans sw.js : c'est ce changement qui dit aux téléphones « mets-toi à jour ».
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # bouton « Run workflow » dans l'onglet Actions, pour republier à la main
+
+permissions:
+  contents: read # lire le dépôt
+  pages: write # publier sur GitHub Pages
+  id-token: write # prouver à GitHub Pages que c'est bien ce dépôt qui publie
+
+concurrency: # un seul déploiement à la fois, sans couper celui qui est en cours
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # la même version que sur ton PC
+
+      - name: Tests
+        run: npm test
+
+      # "dev" → les 7 premiers caractères du commit (ex. "4f2a9c1"). grep vérifie que le
+      # remplacement a bien eu lieu : sinon l'étape échoue et rien n'est publié.
+      - name: Numéro de version dans sw.js
+        run: |
+          sed -i "s/^const VERSION = \"dev\";/const VERSION = \"${GITHUB_SHA::7}\";/" sw.js
+          grep "^const VERSION = \"${GITHUB_SHA::7}\";" sw.js
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: . # tout le dépôt, sauf les fichiers cachés (.git, .claude…)
+
+      - id: deployment
+        uses: actions/deploy-pages@v5

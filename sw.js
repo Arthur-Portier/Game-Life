@@ -1,16 +1,22 @@
-// Service worker : rend GameLife utilisable sans réseau (salle de sport au sous-sol…).
-// C'est un script à part, qui tourne en arrière-plan entre l'app et Internet : chaque
-// fichier demandé par une page passe par l'événement "fetch" ci-dessous.
+// Service worker : rend GameLife utilisable sans réseau (salle de sport au sous-sol…) et le
+// met à jour tout seul. C'est un script à part, qui tourne en arrière-plan entre l'app et
+// Internet : chaque fichier demandé par une page passe par l'événement "fetch" ci-dessous.
 //
-// Stratégie « stale-while-revalidate » : on répond tout de suite avec la copie en cache
-// (l'app s'ouvre instantanément, même hors ligne), et en parallèle on va chercher la
-// nouvelle version sur le réseau pour la prochaine ouverture.
-// Conséquence : après un push, la nouvelle version apparaît à la 2e ouverture de l'app.
+// Une version = un cache. À l'installation, toute l'app est téléchargée dans le cache de sa
+// version ; ensuite chaque fichier en sort directement (instantané, et marche hors ligne).
+//
+// Comment une mise à jour arrive sur ton téléphone :
+// 1. tu pushes : GitHub Actions lance les tests, écrit le numéro du commit dans VERSION
+//    (.github/workflows/deploy.yml), puis met le site en ligne ;
+// 2. le téléphone redemande sw.js à chaque page ouverte et à chaque retour dans l'app (pwa.js) :
+//    VERSION a changé, donc c'est un nouveau service worker ;
+// 3. il télécharge la nouvelle version dans un cache neuf, prend la main, et pwa.js recharge la page.
 //
 // ⚠ Si tu ajoutes, renommes ou supprimes un fichier de l'app : mets à jour FILES
-//   (tests/sw.test.js vérifie la liste) et change VERSION pour jeter l'ancien cache.
+//   (tests/app.test.js vérifie la liste).
 
-const VERSION = "gamelife-v1";
+const VERSION = "dev"; // ne pas toucher : le déploiement remplace "dev" par le numéro du commit
+const CACHE = `gamelife-${VERSION}`;
 
 // Chemins relatifs à ce fichier, donc à la racine du site (/Game-Life/ sur GitHub Pages).
 const FILES = [
@@ -51,49 +57,42 @@ const FILES = [
     "images/weapons/yew-bow.svg",
 ];
 
-// Installation : on télécharge toute l'app d'un coup dans le cache.
-// (Si un seul fichier manque, addAll échoue et le service worker ne s'installe pas.)
+// Installation : on télécharge toute l'app dans le cache de cette version.
+// cache: "reload" = directement depuis GitHub. Sans ça, le téléphone pourrait ressortir sa copie
+// du cache HTTP (GitHub Pages lui dit de garder chaque fichier 10 minutes), donc l'ancienne version.
+// Si un seul fichier manque, addAll échoue : rien n'est installé, l'ancienne version reste intacte.
 self.addEventListener("install", event => {
     event.waitUntil(
-        caches.open(VERSION)
-        .then(cache => cache.addAll(FILES))
-        .then(() => self.skipWaiting()) // pas besoin d'attendre que les anciens onglets soient fermés
+        caches.open(CACHE)
+        .then(cache => cache.addAll(FILES.map(file => new Request(file, { cache: "reload" }))))
+        .then(() => self.skipWaiting()) // prendre la main tout de suite, sans attendre que l'app soit fermée
     );
 });
 
-// Activation : on supprime les caches des anciennes versions.
+// Activation : on supprime les caches de NOS anciennes versions. Seulement les nôtres :
+// tous tes sites en arthur-portier.github.io/… partagent le même stockage.
 self.addEventListener("activate", event => {
     event.waitUntil(
         caches.keys()
-        .then(keys => Promise.all(keys.filter(key => key !== VERSION).map(key => caches.delete(key))))
-        .then(() => self.clients.claim())
+        .then(keys => Promise.all(keys
+            .filter(key => key.startsWith("gamelife-") && key !== CACHE)
+            .map(key => caches.delete(key))))
+        .then(() => self.clients.claim()) // les pages déjà ouvertes passent sous ce service worker
     );
 });
 
+// « Cache d'abord » : chaque fichier sort du cache de cette version. Toujours un ensemble
+// cohérent (jamais un mélange d'ancien et de nouveau code). Le réseau ne sert que pour un
+// fichier qui n'est pas dans FILES.
 self.addEventListener("fetch", event => {
     const url = new URL(event.request.url);
     // On ne touche qu'aux GET de notre propre site.
     if (event.request.method !== "GET" || url.origin !== location.origin){
         return;
     }
-    event.respondWith(staleWhileRevalidate(event));
+    event.respondWith(
+        caches.open(CACHE)
+        .then(cache => cache.match(event.request))
+        .then(cached => cached ?? fetch(event.request))
+    );
 });
-
-async function staleWhileRevalidate(event){
-    const cache = await caches.open(VERSION);
-    const cached = await cache.match(event.request);
-    // cache: "no-cache" : on redemande au serveur s'il y a du neuf, au lieu d'accepter
-    // la copie du cache HTTP du navigateur (GitHub Pages la garde 10 minutes).
-    // On passe l'URL (pas la requête) : une requête de navigation ne peut pas être recopiée avec des options.
-    const fresh = fetch(event.request.url, { cache: "no-cache" }).then(async response => {
-        if (response.ok){
-            await cache.put(event.request, response.clone()); // clone : un corps de réponse ne se lit qu'une fois
-        }
-        return response;
-    });
-    if (cached){
-        event.waitUntil(fresh.catch(() => {})); // hors ligne : pas grave, on a la copie
-        return cached;
-    }
-    return fresh;
-}

@@ -37,8 +37,9 @@ Modules partagés :
 | `js/render.js` | Affichages communs : en-tête du joueur, `el()`, `assetUrl()`, ligne d'habitude | Non (DOM) |
 | `js/ui.js` | Interactions communes : toast, annonce d'XP, choix d'une preuve, cocher une habitude | Non (DOM) |
 | `js/proofs.js` | IndexedDB : photos/vidéos de preuve + photo de profil | Non (navigateur) |
-| `js/pwa.js` | Service worker, stockage persistant, rafraîchissement au retour dans l'app | Non |
-| `sw.js` | Service worker : le mode hors ligne | Oui (liste des fichiers) |
+| `js/pwa.js` | Service worker, mises à jour automatiques, stockage persistant, rafraîchissement au retour dans l'app | Non |
+| `sw.js` | Service worker : hors ligne, une version = un cache | Oui (liste des fichiers, ligne `VERSION`) |
+| `.github/workflows/deploy.yml` | Mise en ligne : tests, numéro de version, publication | Oui (la commande `sed`) |
 
 **Pourquoi cette séparation ?** Tout ce qui est *calcul* va dans `rules.js` / `card.js` / `normalizeState`.
 Ce sont des fonctions pures, donc testables en une milliseconde avec `node --test`, sans navigateur.
@@ -192,26 +193,52 @@ Les photos et vidéos ne sont **pas** dans le fichier : trop lourdes, elles rest
 
 ---
 
-## 5. Hors ligne : le service worker (`sw.js`)
+## 5. Hors ligne et mises à jour : le service worker (`sw.js`)
 
 Un service worker est un script qui tourne en arrière-plan, **entre l'app et Internet** : chaque fichier demandé par une
 page passe par son événement `fetch`.
 
-- **Installation** : il télécharge toute l'app (la liste `FILES`) dans le cache.
-- **Stratégie « stale-while-revalidate »** : il répond tout de suite avec la copie en cache (ouverture instantanée,
-  même sans réseau au sous-sol de la salle), et va chercher en parallèle la version à jour pour la fois suivante.
-  Conséquence : **après un push, la nouvelle version apparaît à la 2e ouverture de l'app.**
-- `fetch(url, { cache: "no-cache" })` : sans ça, on récupérerait la copie du cache HTTP du navigateur, que GitHub Pages
-  garde 10 minutes.
-- **Activation** : il supprime les caches des anciennes versions.
+### Une version = un cache
+
+- **Installation** : il télécharge toute l'app (la liste `FILES`) dans un cache à son nom : `gamelife-<numéro du commit>`.
+  `cache: "reload"` l'oblige à prendre les fichiers chez GitHub. Sinon, le téléphone pourrait ressortir sa copie du cache HTTP
+  (GitHub Pages lui dit de garder chaque fichier 10 minutes) et ranger l'ancienne version dans le cache de la nouvelle.
+- **Activation** : `skipWaiting()` + `clients.claim()` : la nouvelle version prend la main tout de suite, sans attendre que
+  l'app soit fermée. Puis on supprime les anciens caches **qui commencent par `gamelife-`**. Tous tes sites en
+  `arthur-portier.github.io/…` partagent le même stockage : on ne touche pas aux caches des autres.
+- **« Cache d'abord »** : chaque fichier sort du cache de la version installée. L'ouverture est instantanée, l'app marche sans réseau
+  (sous-sol de la salle), et il n'y a jamais de mélange entre ancien et nouveau code (un `home.js` neuf qui appellerait une
+  fonction absente d'un vieux `rules.js`).
+
+**Pourquoi ce n'était pas comme ça au début.** La 1re version (commit `04671ab`) servait le cache *et* le rafraîchissait en
+douce (« stale-while-revalidate »). La nouveauté n'apparaissait donc qu'à l'ouverture *suivante*. Or, sur iPhone, rouvrir l'app
+la ressort de la mémoire sans recharger la page : il fallait la fermer à la main, attendre, la rouvrir. Pas utilisable au quotidien.
+
+### Comment une mise à jour arrive sur ton téléphone
+
+1. Tu pushes. GitHub Actions lance `npm test`. Si c'est vert, il remplace `"dev"` par le numéro du commit dans `sw.js`
+   (`.github/workflows/deploy.yml`), puis publie. Si un test échoue, rien n'est publié : ton téléphone garde la version qui marche.
+2. Sur le téléphone, deux moments redemandent `sw.js` à GitHub :
+   - à **chaque page ouverte** (toucher un onglet = ouvrir une page) : le navigateur le fait tout seul ;
+   - à **chaque retour dans l'app** : `pwa.js` appelle `registration.update()` dans `visibilitychange`, parce qu'iOS ne recharge rien.
+3. `sw.js` a changé (le numéro), donc le nouveau service worker s'installe et prend la main. Le navigateur envoie
+   `controllerchange`, et `pwa.js` recharge la page puis affiche « GameLife updated ✨ ».
+4. Sauf si une fenêtre (`<dialog>`) est ouverte, parce que tu pourrais être en train d'écrire. Le rechargement attend alors ton
+   prochain retour dans l'app. À part ça, recharger ne perd rien : `save()` est appelé à chaque action.
+   La toute première prise de main (app jamais ouverte) n'est pas une mise à jour : `pwa.js` ne recharge pas (`hadWorker`).
+
+⚙️ → tout en bas : « Version a1b2c3d », c'est-à-dire le commit installé sur ce téléphone. Compare-le avec le dernier commit
+(`git log -1 --format=%h`). `appVersion()` le lit dans le nom du cache.
 
 ⚠️ **Les deux règles à retenir :**
 1. Tu ajoutes, renommes ou supprimes un fichier → mets à jour `FILES`. `tests/app.test.js` échoue si un fichier manque
-   ou n'existe pas : si un seul fichier de la liste est introuvable, `cache.addAll` échoue et le service worker ne s'installe pas.
-2. Tu changes la liste → change `VERSION` (`gamelife-v2`…) pour jeter l'ancien cache.
+   ou n'existe pas. Un seul fichier introuvable, et `cache.addAll` échoue : la mise à jour ne s'installe pas.
+2. Ne touche pas à la ligne `const VERSION = "dev";`. C'est elle que le déploiement remplace, et un test le vérifie.
+   Tu n'as plus jamais à changer la version à la main.
 
 `pwa.js` n'enregistre **pas** le service worker sur `localhost` / `127.0.0.1`. Avec le cache, tu verrais l'ancienne version
-de ton code à chaque modification, ce qui rend fou pendant le développement. Le mode hors ligne se teste donc sur le site en ligne.
+de ton code à chaque modification, ce qui rend fou pendant le développement. Le mode hors ligne et les mises à jour se testent
+donc sur le site en ligne.
 
 ---
 
@@ -273,7 +300,7 @@ et dans le navigateur.
 | `tests/card.test.js` | Carte d'ami : contenu, aller-retour avec accents et emoji, texte collé avec des espaces autour, cartes invalides, nettoyage |
 | `tests/storage.test.js` | `normalizeState` : sauvegarde d'octobre, formes très anciennes, idempotence (normaliser 2 fois = 1 fois) |
 | `tests/weapons.test.js` | Catalogue : `id` uniques, au moins une arme par rareté, images existantes |
-| `tests/app.test.js` | **Contrôles de santé** : chaque `getElementById` trouve son `id` dans le HTML, chaque page charge son script, chaque import finit par `.js`, `sw.js` met en cache tous les fichiers (et rien qui n'existe pas), le manifeste est du JSON valide |
+| `tests/app.test.js` | **Contrôles de santé** : chaque `getElementById` trouve son `id` dans le HTML, chaque page charge son script, chaque import finit par `.js`, `sw.js` met en cache tous les fichiers (et rien qui n'existe pas), la ligne `VERSION` que le déploiement remplace est toujours là, le manifeste est du JSON valide |
 
 `tests/app.test.js` attrape les erreurs bêtes qui donnent un écran vide dans le navigateur, sans message clair,
 alors que `rules.js` est vert. J'ai vérifié qu'il échoue vraiment quand on casse quelque chose exprès.
@@ -284,6 +311,15 @@ En plus (hors du dépôt), j'ai piloté un vrai Chrome au format iPhone (390×84
 - photos et vidéos dans la galerie, tirages, équipement ;
 - export / import, amis, migration d'une sauvegarde d'octobre et d'une sauvegarde abîmée ;
 - mode hors ligne, avec le serveur coupé.
+
+Pour les mises à jour automatiques (§5), 24 vérifications de plus, avec un faux GitHub Pages qui garde lui aussi les fichiers
+10 minutes :
+- retour dans l'app → rechargement tout seul ;
+- fenêtre ouverte → pas de rechargement ;
+- changement d'onglet → nouvelle version ;
+- hors ligne ;
+- passage depuis la version `04671ab` déjà installée sur ton téléphone ;
+- données intactes à chaque étape.
 
 ---
 
@@ -309,13 +345,18 @@ En plus (hors du dépôt), j'ai piloté un vrai Chrome au format iPhone (390×84
 
 ## 10. Déployer, installer, mettre à jour
 
-1. `git push` → GitHub Pages met le site à jour (quelques minutes).
+1. `git push` → **GitHub Actions** (`.github/workflows/deploy.yml`) lance les tests, écrit le numéro de version, publie.
+   Environ une minute. Suivi : onglet **Actions** du dépôt sur GitHub, ou `gh run watch` dans le terminal. Une croix rouge
+   veut dire que rien n'a été publié : clique dessus pour voir le test qui échoue.
+   Réglage du dépôt : Settings → Pages → Source = « GitHub Actions ». Avant, c'était « Deploy from a branch », qui
+   publiait le dépôt tel quel, sans tests ni numéro de version.
 2. **Première installation sur iPhone** : Safari → `https://arthur-portier.github.io/Game-Life/` → Partager → **Sur l'écran d'accueil**.
 3. ⚠️ Sur iPhone, l'app installée et Safari ont **chacun leurs données**. Utilise toujours l'app installée.
    Pour passer de l'un à l'autre : Export d'un côté, Import de l'autre.
 4. ⚠️ **Ne supprime jamais l'icône pour « réinstaller »** : supprimer l'app de l'écran d'accueil efface ses données.
-   Une mise à jour ne demande aucune réinstallation, il suffit de rouvrir l'app.
-5. Après un push : ouvre l'app, ferme-la complètement (balaye-la vers le haut), rouvre-la. La 2e ouverture a la nouvelle version (§5).
+   Une mise à jour ne demande jamais de réinstaller.
+5. **Après un push : rien à faire.** Rouvre l'app. Quelques secondes plus tard, elle se recharge toute seule et affiche
+   « GameLife updated ✨ » (§5). Pour vérifier : ⚙️ → « Version … » doit être le dernier commit.
 6. Fais un **Export** de temps en temps (⚙️ → Export → Enregistrer dans Fichiers) : c'est ta vraie sauvegarde.
 7. Ton ami : même lien, installation, et le premier lancement lui demande son nom et sa photo.
 

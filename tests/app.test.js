@@ -63,6 +63,15 @@ test("sw.js : chaque fichier mis en cache existe, et aucun fichier de l'app n'es
     }
 });
 
+// Si ce lien casse, le site se publie quand même mais les téléphones ne se mettent plus jamais à jour.
+test("mises à jour : le déploiement écrit le numéro de version dans sw.js, et pwa.js sait le relire", () => {
+    assert.ok(read("sw.js").includes('\nconst VERSION = "dev";'), 'sw.js doit garder la ligne : const VERSION = "dev";');
+    assert.ok(read(".github/workflows/deploy.yml").includes('s/^const VERSION = \\"dev\\";/'),
+        "deploy.yml doit remplacer cette ligne de sw.js (commande sed)");
+    assert.ok(read("sw.js").includes("const CACHE = `gamelife-${VERSION}`;"), "sw.js : le nom du cache a changé");
+    assert.ok(read("js/pwa.js").includes('const CACHE_PREFIX = "gamelife-";'), "pwa.js : CACHE_PREFIX ≠ préfixe des caches de sw.js");
+});
+
 test("manifeste.json est du JSON valide, avec ses icônes", () => {
     const manifest = JSON.parse(read("manifeste.json"));
     for (const icon of manifest.icons){
