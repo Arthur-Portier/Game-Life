@@ -30,7 +30,7 @@ export function mergeSteps(oldSteps, text){
         }
         // splice la retire : deux lignes identiques ne réutilisent pas la même ancienne étape
         const [old] = remaining.splice(index, 1);
-        return {text: step.text, done: old.done};
+        return old.done && old.doneOn ? {text: step.text, done: true, doneOn: old.doneOn} : {text: step.text, done: old.done};
     });
 }
 
@@ -41,6 +41,94 @@ export function projectProgress(project){
 
 export function isProjectComplete(project){
     return projectProgress(project).done === projectProgress(project).total;
+}
+
+// « Terminé » pour l'affichage = au moins une étape, et toutes cochées.
+// (Un projet sans étape, fait que d'habitudes, n'est jamais « terminé » : il reste dans la liste.)
+export function isProjectFinished(project){
+    return project.steps.length > 0 && isProjectComplete(project);
+}
+
+//#endregion
+
+//#region quêtes : suivre sa progression, avec ou sans deadline
+
+// Cocher / décocher une étape, en notant le jour où elle a été cochée (doneOn).
+// Renvoie une NOUVELLE étape : doneOn n'existe que sur une étape cochée.
+// Ce jour sert au « dernière progression » des quêtes sans deadline (un jeu, un livre…).
+export function markStep(step, done, today){
+    return done ? {text: step.text, done: true, doneOn: today} : {text: step.text, done: false};
+}
+
+// Les n prochaines étapes à faire, dans l'ordre où tu les as écrites.
+export function nextSteps(project, n){
+    return project.steps.filter(step => !step.done).slice(0, n);
+}
+
+// Dernier jour où le projet a avancé (étape cochée ou jour d'habitude), "" si jamais.
+// "AAAA-MM-JJ" se trie comme du texte : le plus grand est le plus récent.
+export function lastProgress(project){
+    const dates = [
+        ...project.steps.map(step => step.doneOn),
+        ...(project.habits ?? []).flatMap(habit => habit.dates),
+    ].filter(isDateString);
+    return dates.length === 0 ? "" : dates.sort().at(-1);
+}
+
+// Étapes cochées depuis `from` (inclus) : « +3 cette semaine ».
+export function stepsDoneSince(project, from){
+    return project.steps.filter(step => step.done && isDateString(step.doneOn) && step.doneOn >= from).length;
+}
+
+// "today", "yesterday", "3 days ago", "2 weeks ago", "4 months ago".
+export function relativeDay(date, today){
+    const days = daysLeft(today, date); // today - date, en jours
+    if (days <= 0){
+        return "today";
+    }
+    if (days === 1){
+        return "yesterday";
+    }
+    if (days < 14){
+        return `${days} days ago`;
+    }
+    if (days < 60){
+        return `${Math.floor(days / 7)} weeks ago`;
+    }
+    return `${Math.floor(days / 30)} months ago`;
+}
+
+// Jour où la dernière étape a été cochée ("" si aucune date connue) : « Completed 3 days ago ».
+// Contrairement à lastProgress, les habitudes ne comptent pas : cocher « Gym » ne « termine » pas une quête finie.
+export function lastStepDone(project){
+    const dates = project.steps.filter(step => step.done).map(step => step.doneOn).filter(isDateString);
+    return dates.length === 0 ? "" : dates.sort().at(-1);
+}
+
+// Range les quêtes dans un ordre déjà décidé (une liste d'ids). Les inconnues (une quête qu'on vient
+// de créer) passent devant, dans leur ordre d'origine. Sert à NE PAS retrier la liste pendant que tu
+// coches : sinon la quête que tu viens d'avancer remonterait en haut, et ton doigt tomberait sur une autre.
+export function orderByIds(projects, ids){
+    const rank = project => {
+        const index = ids.indexOf(project.id);
+        return index === -1 ? -1 : index;
+    };
+    return [...projects].sort((a, b) => rank(a) - rank(b));
+}
+
+// Ordre de la liste des quêtes :
+// 1. celles qui ont une deadline, la plus proche d'abord (elles pressent) ;
+// 2. puis celles sans deadline, la plus récemment avancée d'abord : le jeu auquel tu joues
+//    en ce moment remonte tout seul en haut, celui que tu as mis en pause descend.
+// sort() est stable : à égalité, l'ordre de création est gardé.
+export function compareQuests(a, b){
+    if (a.due !== "" && b.due !== ""){
+        return a.due.localeCompare(b.due);
+    }
+    if (a.due !== "" || b.due !== ""){
+        return a.due !== "" ? -1 : 1;
+    }
+    return lastProgress(b).localeCompare(lastProgress(a));
 }
 
 //#endregion

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currencyBalance, currencyEarned, currencySpent, canPull, nextPullLevel, parseSteps, mergeSteps, projectProgress, isProjectComplete, levelFromXp, totalXp, projectXp, daysLeft, todayString, deadlineLabel, isDateString, addDays, dayOfWeek, weekStart, lastDays, setDateDone, habitWeekCount, successfulWeeks, habitStreak, habitXp, rollRarity, pickWeapon, weaponCounts } from "../js/rules.js";
+import { currencyBalance, currencyEarned, currencySpent, canPull, nextPullLevel, parseSteps, mergeSteps, projectProgress, isProjectComplete, isProjectFinished, markStep, nextSteps, lastProgress, stepsDoneSince, relativeDay, compareQuests, lastStepDone, orderByIds, levelFromXp, totalXp, projectXp, daysLeft, todayString, deadlineLabel, isDateString, addDays, dayOfWeek, weekStart, lastDays, setDateDone, habitWeekCount, successfulWeeks, habitStreak, habitXp, rollRarity, pickWeapon, weaponCounts } from "../js/rules.js";
 
 const project1 = {title : "Gym",
     steps : [{text: "Bench 100 kg", done: true}, {text: "Squat 120 kg", done: true}, {text: "Deadlift 150 kg"
@@ -275,3 +275,107 @@ test("weaponCounts(inventory): combien de fois on a tiré chaque arme.", () => {
     assert.deepEqual(weaponCounts([{weaponId: 3}, {weaponId: 3}, {weaponId: 12}]), new Map([[3, 2], [12, 1]]));
 })
 //#endregion
+
+//#region quêtes (progression sans deadline)
+
+test("mergeSteps(): une étape gardée garde aussi le jour où elle a été cochée.", () => {
+    const old = [{text: "Main quest 1", done: true, doneOn: "2026-12-01"}, {text: "Main quest 2", done: false}];
+    assert.deepEqual(mergeSteps(old, "Main quest 1\nMain quest 2\nMain quest 3"), [
+        {text: "Main quest 1", done: true, doneOn: "2026-12-01"},
+        {text: "Main quest 2", done: false},
+        {text: "Main quest 3", done: false},
+    ]);
+});
+
+test("isProjectFinished(project): au moins une étape, toutes cochées.", () => {
+    assert.equal(isProjectFinished({steps: []}), false);
+    assert.equal(isProjectFinished({steps: [{text: "a", done: true}]}), true);
+    assert.equal(isProjectFinished({steps: [{text: "a", done: true}, {text: "b", done: false}]}), false);
+});
+
+test("markStep(step, done, today): note le jour quand on coche, l'oublie quand on décoche.", () => {
+    const step = {text: "Main quest 1", done: false};
+    assert.deepEqual(markStep(step, true, "2026-12-04"), {text: "Main quest 1", done: true, doneOn: "2026-12-04"});
+    assert.deepEqual(markStep({text: "a", done: true, doneOn: "2026-12-01"}, false, "2026-12-04"), {text: "a", done: false});
+    assert.deepEqual(step, {text: "Main quest 1", done: false}, "l'étape d'origine n'est pas modifiée");
+});
+
+const game = {
+    title: "Horizon",
+    due: "",
+    steps: [
+        {text: "Q1", done: true, doneOn: "2026-11-20"},
+        {text: "Q2", done: true, doneOn: "2026-12-02"},
+        {text: "Q3", done: false},
+        {text: "Q4", done: true},          // cochée avant décembre 2026 : pas de date
+        {text: "Q5", done: false},
+        {text: "Q6", done: false},
+    ],
+    habits: [],
+};
+
+test("nextSteps(project, n): les n prochaines étapes pas encore faites, dans l'ordre.", () => {
+    assert.deepEqual(nextSteps(game, 2).map(step => step.text), ["Q3", "Q5"]);
+    assert.deepEqual(nextSteps(game, 10).map(step => step.text), ["Q3", "Q5", "Q6"]);
+    assert.deepEqual(nextSteps({steps: []}, 1), []);
+});
+
+test("lastProgress(project): le jour le plus récent où le projet a avancé.", () => {
+    assert.equal(lastProgress(game), "2026-12-02");
+    assert.equal(lastProgress({steps: [{text: "a", done: false}], habits: []}), "");
+    // un jour d'habitude compte aussi
+    assert.equal(lastProgress({...game, habits: [{dates: ["2026-12-03"]}]}), "2026-12-03");
+    assert.equal(lastProgress({steps: []}), "", "vieux projet sans habits");
+});
+
+test("stepsDoneSince(project, from): étapes cochées depuis un jour (inclus).", () => {
+    assert.equal(stepsDoneSince(game, "2026-11-30"), 1);
+    assert.equal(stepsDoneSince(game, "2026-11-20"), 2);
+    assert.equal(stepsDoneSince(game, "2026-12-03"), 0);
+});
+
+test("relativeDay(date, today): depuis combien de temps, en mots.", () => {
+    assert.equal(relativeDay("2026-12-04", "2026-12-04"), "today");
+    assert.equal(relativeDay("2026-12-03", "2026-12-04"), "yesterday");
+    assert.equal(relativeDay("2026-12-01", "2026-12-04"), "3 days ago");
+    assert.equal(relativeDay("2026-11-21", "2026-12-04"), "13 days ago");
+    assert.equal(relativeDay("2026-11-20", "2026-12-04"), "2 weeks ago");
+    assert.equal(relativeDay("2026-10-06", "2026-12-04"), "8 weeks ago");
+    assert.equal(relativeDay("2026-10-05", "2026-12-04"), "2 months ago");
+    assert.equal(relativeDay("2026-12-05", "2026-12-04"), "today", "date dans le futur (horloge du téléphone changée)");
+    // à cheval sur le changement d'heure du 25/10 : toujours un nombre entier de jours
+    assert.equal(relativeDay("2026-10-24", "2026-10-26"), "2 days ago");
+});
+
+test("compareQuests(a, b): deadline la plus proche d'abord, puis les quêtes libres les plus récemment avancées.", () => {
+    const quest = (title, due, doneOn) => ({title, due, steps: doneOn ? [{text: "x", done: true, doneOn}] : [], habits: []});
+    const list = [
+        quest("free, never played", "", ""),
+        quest("free, played Monday", "", "2026-11-30"),
+        quest("due 31/12", "2026-12-31", ""),
+        quest("free, played today", "", "2026-12-04"),
+        quest("due 10/12", "2026-12-10", ""),
+    ];
+    assert.deepEqual([...list].sort(compareQuests).map(project => project.title), [
+        "due 10/12", "due 31/12", "free, played today", "free, played Monday", "free, never played",
+    ]);
+});
+
+//#endregion
+
+test("lastStepDone(project): jour de la dernière étape cochée, sans compter les habitudes.", () => {
+    assert.equal(lastStepDone(game), "2026-12-02");
+    assert.equal(lastStepDone({...game, habits: [{dates: ["2026-12-04"]}]}), "2026-12-02");
+    assert.equal(lastStepDone({steps: [{text: "a", done: true}]}), "", "cochée avant décembre 2026 : pas de date");
+    assert.equal(lastStepDone({steps: [{text: "a", done: false, doneOn: "2026-12-01"}]}), "");
+});
+
+test("orderByIds(projects, ids): garde l'ordre décidé, les nouvelles quêtes devant.", () => {
+    const p = id => ({id});
+    assert.deepEqual(orderByIds([p("a"), p("b"), p("c")], ["c", "a", "b"]).map(x => x.id), ["c", "a", "b"]);
+    assert.deepEqual(orderByIds([p("a"), p("new"), p("b")], ["b", "a"]).map(x => x.id), ["new", "b", "a"]);
+    assert.deepEqual(orderByIds([p("a")], ["gone", "a"]).map(x => x.id), ["a"], "une quête supprimée ne gêne pas");
+    const list = [p("a"), p("b")];
+    orderByIds(list, ["b", "a"]);
+    assert.deepEqual(list.map(x => x.id), ["a", "b"], "le tableau d'origine n'est pas trié");
+});

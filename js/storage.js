@@ -73,7 +73,14 @@ export function normalizeState(saved, makeId){
         friends: list(source.friends)
             .map(sanitizeCard)
             .filter(card => card !== null),
+        // Réglages de l'appareil. Le son est activé, sauf si tu l'as coupé (false).
+        prefs: {sound: !(isObject(source.prefs) && source.prefs.sound === false)},
     };
+}
+
+// L'icône d'un projet : un emoji, court. Tout le reste → pas d'icône (l'affichage met 🎯).
+export function normalizeIcon(icon){
+    return typeof icon === "string" && icon.trim().length <= 8 ? icon.trim() : "";
 }
 
 function normalizeProject(project, makeId){
@@ -86,7 +93,7 @@ function normalizeProject(project, makeId){
     let steps = list(project.steps)
         .map(step => typeof step === "string" ? {text: step} : step) // version du 10/10 : étapes en simple texte
         .filter(isObject)
-        .map(step => ({text: nonEmpty(step.text, ""), done: step.done === true}))
+        .map(normalizeStep)
         .filter(step => step.text !== "");
     if (!Array.isArray(project.steps) && typeof project.description === "string"){
         steps = parseSteps(project.description); // version du 15/10 : étapes rangées dans description
@@ -94,10 +101,20 @@ function normalizeProject(project, makeId){
     return {
         id: typeof project.id === "string" ? project.id : makeId(),
         title: nonEmpty(project.title, "Untitled project"),
+        icon: normalizeIcon(project.icon),
         steps,
         due: isDateString(project.due) ? project.due : "",
         habits: list(project.habits).filter(isObject).map(habit => normalizeHabit(habit, makeId)),
     };
+}
+
+// doneOn (le jour où l'étape a été cochée) n'existe que sur une étape cochée : comme markStep.
+function normalizeStep(step){
+    const text = nonEmpty(step.text, "");
+    if (step.done !== true){
+        return {text, done: false};
+    }
+    return isDateString(step.doneOn) ? {text, done: true, doneOn: step.doneOn} : {text, done: true};
 }
 
 function normalizeHabit(habit, makeId){

@@ -1,18 +1,38 @@
-/* Couleurs et réglages communs : change l'ambiance ici */
+/* GameLife : thème « menu de RPG ».
+   Nuit bleu profond, cadres dorés aux coins (comme un HUD), énergie turquoise pour l'XP.
+   Toutes les couleurs sont ici : change l'ambiance en changeant ces variables. */
+
+/* Cinzel : police libre (SIL Open Font License, voir fonts/OFL.txt), rangée dans le dépôt
+   pour marcher hors ligne. Une seule police « variable » couvre toutes les graisses (400 → 900). */
+@font-face {
+    font-family: "Cinzel";
+    src: url("fonts/Cinzel.ttf") format("truetype");
+    font-weight: 400 900;
+    font-display: swap; /* le texte s'affiche tout de suite, avec la police du système en attendant */
+}
+
 :root {
-    --bg: #12141c;
-    --surface: #1d2130;
-    --surface-2: #272c3e;
-    --text: #f1f2f6;
-    --muted: #9aa1b8;
-    --accent: #4ade80;
-    --accent-pressed: #22c55e;
-    --late: #f87171;
-    --today: #fbbf24;
-    --rare-3: #60a5fa;
-    --rare-4: #c084fc;
-    --rare-5: #fbbf24;
-    --radius: 14px;
+    --bg: #0b0d18;
+    --surface: #151a2e;
+    --surface-2: #1f2541;
+    --surface-3: #2a3152;
+    --text: #f3eee2;
+    --muted: #9ba3bf;
+    --gold: #e2b55f;
+    --gold-bright: #f7d98f;
+    --gold-deep: #a87a2c;
+    --line: rgb(226 181 95 / 0.26);
+    --line-strong: rgb(226 181 95 / 0.55);
+    --accent: #46e0c8;
+    --accent-2: #9af7e6;
+    --accent-deep: #1aa894;
+    --late: #ff6b6b;
+    --today: #ffc857;
+    --rare-3: #5ab0ff;
+    --rare-4: #c27cff;
+    --rare-5: #ffc23d;
+    --radius: 4px;
+    --font-title: "Cinzel", "Copperplate", "Trajan Pro", Georgia, serif;
     color-scheme: dark;
     overscroll-behavior: none;
 }
@@ -25,10 +45,39 @@
 
 body {
     margin: 0;
-    background-color: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    /* Trois halos de couleur sur le fond de nuit : turquoise en haut, violet et or en bas */
+    background:
+        radial-gradient(120% 55% at 50% -10%, rgb(70 224 200 / 0.14), transparent 60%),
+        radial-gradient(90% 45% at 105% 105%, rgb(194 124 255 / 0.13), transparent 60%),
+        radial-gradient(80% 45% at -5% 100%, rgb(226 181 95 / 0.10), transparent 60%),
+        var(--bg);
+    background-attachment: fixed;
+}
+
+/* Poussière dorée qui monte doucement derrière l'app (une seule couche, animée par transform :
+   la carte graphique s'en charge, presque gratuit pour la batterie). */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 -260px;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image:
+        radial-gradient(1.5px 1.5px at 20px 40px, rgb(247 217 143 / 0.9), transparent),
+        radial-gradient(1px 1px at 90px 120px, rgb(154 247 230 / 0.8), transparent),
+        radial-gradient(1.5px 1.5px at 150px 200px, rgb(247 217 143 / 0.7), transparent),
+        radial-gradient(1px 1px at 60px 230px, rgb(255 255 255 / 0.6), transparent),
+        radial-gradient(1px 1px at 170px 70px, rgb(194 124 255 / 0.8), transparent);
+    background-size: 200px 260px;
+    animation: dust 40s linear infinite;
+}
+
+@keyframes dust {
+    to { transform: translateY(-260px); } /* exactement une tuile : la boucle ne se voit pas */
 }
 
 h1, h2, h3, h4, p { margin: 0; }
@@ -42,9 +91,9 @@ main {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 16px;
-    padding-top: max(16px, env(safe-area-inset-top));
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
 /* La page ne défile jamais : seule cette zone défile */
@@ -54,75 +103,195 @@ main {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
+    padding-bottom: 72px; /* la dernière ligne peut remonter au-dessus du toast */
 }
 
 .scroll > * { flex-shrink: 0; }
 
+/* ---------- Cadres : le look « HUD de jeu » ---------- */
+
+/* Coins dorés en équerre, dessinés avec 8 dégradés d'une seule couleur posés aux 4 coins.
+   La variable est déclarée ICI (et pas dans :root) pour que --bracket-color puisse changer par élément. */
+.frame, .card, .panel, dialog, .quest-row {
+    --bracket-color: var(--gold);
+    --bracket: 12px;
+    --brackets:
+        linear-gradient(var(--bracket-color), var(--bracket-color)) top left / var(--bracket) 2px no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) top left / 2px var(--bracket) no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) top right / var(--bracket) 2px no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) top right / 2px var(--bracket) no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) bottom left / var(--bracket) 2px no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) bottom left / 2px var(--bracket) no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) bottom right / var(--bracket) 2px no-repeat border-box,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) bottom right / 2px var(--bracket) no-repeat border-box;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background:
+        var(--brackets),
+        linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 55%),
+        var(--surface);
+    box-shadow:
+        0 10px 28px rgb(0 0 0 / 0.35),
+        inset 0 0 0 1px rgb(0 0 0 / 0.45),
+        inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* Pas dialog : une fenêtre ouverte doit garder sa position « fixed » du navigateur */
+.frame, .card, .panel, .quest-row { position: relative; }
+
+/* Les cartes d'une liste : coins plus discrets, sinon ça scintille de partout */
+.card, .quest-row { --bracket-color: var(--line-strong); --bracket: 9px; }
+
 /* ---------- En-tête du joueur (toutes les pages) ---------- */
 
-/* Pages secondaires : compact, nom à gauche et niveau à droite */
 .player {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: baseline;
-    gap: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
 }
 
-.player h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
-
-#level { font-size: 1rem; color: var(--accent); }
-
-#piste, .stats { grid-column: 1 / -1; }
-
-/* Accueil : le même en-tête, centré et en grand.
-   align-items: stretch annule le "baseline" hérité de .player : sinon, en colonne,
-   chaque ligne prend juste la largeur de son texte et se colle à gauche. */
-.player.hero {
+/* Le blason du niveau */
+.crest {
+    flex: 0 0 auto;
+    width: 56px;
+    height: 56px;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    text-align: center;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, #2f3860, #10132a 72%);
+    box-shadow:
+        0 0 0 3px var(--bg),
+        0 0 0 4px var(--line-strong),
+        0 0 18px rgb(226 181 95 / 0.35),
+        inset 0 0 12px rgb(0 0 0 / 0.6);
 }
 
-.hero h1 { font-size: 1.6rem; padding: 0 44px; }
+.crest-label {
+    font: 700 0.55rem/1 var(--font-title);
+    letter-spacing: 0.18em;
+    color: var(--gold);
+}
 
-.hero #level { font-size: 1.1rem; }
+#level {
+    font: 800 1.35rem/1 var(--font-title);
+    color: var(--gold-bright);
+    text-shadow: 0 0 10px rgb(247 217 143 / 0.55);
+    font-variant-numeric: tabular-nums;
+}
 
-#nickname { margin-top: -6px; color: var(--muted); font-style: italic; }
+.player-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
 
+.player h1 {
+    font: 700 1.05rem/1.15 var(--font-title);
+    letter-spacing: 0.06em;
+    overflow-wrap: anywhere;
+}
+
+#nickname {
+    margin-top: -4px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+/* La barre d'XP : une jauge de jeu, avec ses graduations et un reflet qui passe */
 #piste {
-    height: 14px;
+    position: relative;
+    height: 12px;
     width: 100%;
-    background-color: var(--surface-2);
-    border-radius: 999px;
     overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: linear-gradient(#06080f, #121629);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8);
+}
+
+/* Graduations tous les 10 % */
+#piste::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgb(0 0 0 / 0.5) calc(10% - 1px) 10%);
 }
 
 #remplissage {
+    position: relative;
     width: 0;
     height: 100%;
-    background-color: var(--accent);
-    border-radius: 999px;
-    transition: width 0.5s ease-out;
+    overflow: hidden;
+    background: linear-gradient(90deg, var(--accent-deep), var(--accent) 65%, var(--accent-2));
+    box-shadow: 0 0 10px rgb(70 224 200 / 0.75);
+    transition: width 0.9s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* Le reflet qui traverse la barre de temps en temps (transform : animé par la carte graphique) */
+#remplissage::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    animation: shine 3.5s ease-in-out infinite;
+}
+
+@keyframes shine {
+    0%, 55% { transform: translateX(-100%); }
+    100% { transform: translateX(275%); }
 }
 
 .stats {
     display: flex;
     justify-content: space-between;
-    font-size: 0.9rem;
+    font-size: 0.78rem;
     color: var(--muted);
+    font-variant-numeric: tabular-nums;
 }
 
-#wallet { color: var(--text); font-weight: 600; }
+#wallet { color: var(--text); font-weight: 700; }
 
 /* Monnaie négative : tu as décoché des étapes après avoir dépensé (une « dette ») */
 #wallet.debt { color: var(--late); }
 
+/* ---------- Icônes (images/icons/*.svg) ----------
+   Le SVG sert de pochoir (mask) : la couleur vient de currentColor, donc l'icône
+   prend la couleur du texte (dorée sur l'onglet actif, grise sinon). */
+
+.icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    background-color: currentColor;
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+}
+
+/* url() écrit directement (pas via une variable CSS) : relatif à CE fichier, donc juste depuis
+   index.html comme depuis html/… — avec une variable, certains Safari le liraient depuis la page. */
+.icon-hero { -webkit-mask-image: url("images/icons/hero.svg"); mask-image: url("images/icons/hero.svg"); }
+.icon-quests { -webkit-mask-image: url("images/icons/quests.svg"); mask-image: url("images/icons/quests.svg"); }
+.icon-guild { -webkit-mask-image: url("images/icons/guild.svg"); mask-image: url("images/icons/guild.svg"); }
+.icon-armory { -webkit-mask-image: url("images/icons/armory.svg"); mask-image: url("images/icons/armory.svg"); }
+.icon-gear { -webkit-mask-image: url("images/icons/gear.svg"); mask-image: url("images/icons/gear.svg"); }
+
 /* ---------- Boutons ---------- */
 
-/* Liens et boutons qui ressemblent à des boutons d'app */
 button, .button {
     display: flex;
     align-items: center;
@@ -130,37 +299,63 @@ button, .button {
     gap: 6px;
     min-height: 48px;
     padding: 10px 14px;
-    border: none;
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    background-color: var(--surface);
+    background: linear-gradient(180deg, #262d4c, #1a1f37);
     color: var(--text);
     font: inherit;
     font-weight: 600;
     text-align: center;
     text-decoration: none;
     cursor: pointer;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 0 rgb(0 0 0 / 0.4);
+    transition: transform 0.08s, filter 0.15s;
 }
 
-button:active, .button:active { background-color: var(--surface-2); }
+button:active, .button:active { transform: translateY(1px); filter: brightness(1.2); }
 
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled { opacity: 0.45; cursor: default; filter: grayscale(0.6); }
 
-.primary { background-color: var(--accent); color: var(--bg); }
+button:focus-visible, .button:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
 
-.primary:active { background-color: var(--accent-pressed); }
+/* Le bouton principal : un lingot d'or */
+.primary {
+    border-color: #f9e2a6;
+    background: linear-gradient(180deg, var(--gold-bright), var(--gold) 45%, var(--gold-deep));
+    color: #24170a;
+    font-family: var(--font-title);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
+    box-shadow:
+        0 0 18px rgb(226 181 95 / 0.25),
+        inset 0 1px 0 rgb(255 255 255 / 0.6),
+        inset 0 -2px 0 rgb(0 0 0 / 0.2),
+        0 2px 0 #6b4a17;
+}
 
-.danger { background-color: transparent; color: var(--late); }
+.danger {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--late);
+}
 
 /* Petits boutons arrondis dans les cartes */
 .chip {
     min-height: 36px;
-    padding: 6px 12px;
+    padding: 5px 12px;
     border-radius: 999px;
-    background-color: var(--surface-2);
-    font-size: 0.85rem;
+    background: rgb(255 255 255 / 0.04);
+    box-shadow: none;
+    font-size: 0.82rem;
 }
 
-.chip.danger { background-color: transparent; }
+.chip.danger { background: transparent; }
 
 /* Bouton rond avec juste une icône */
 .icon-button {
@@ -169,19 +364,24 @@ button:disabled { opacity: 0.45; cursor: default; }
     height: 40px;
     min-height: 0;
     padding: 0;
+    border: none;
     border-radius: 50%;
-    background-color: transparent;
-    font-size: 1.1rem;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 1.05rem;
 }
 
-.icon-button.small { width: 34px; height: 34px; font-size: 0.9rem; }
+.icon-button.small { width: 34px; height: 34px; font-size: 0.85rem; }
 
 .corner {
     position: absolute;
-    top: max(12px, env(safe-area-inset-top));
-    right: 12px;
-    z-index: 1;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
 }
+
+.corner .icon { width: 22px; height: 22px; }
 
 .row { display: flex; gap: 8px; }
 
@@ -189,118 +389,323 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- Barre d'onglets en bas, la même sur toutes les pages ---------- */
 
-.onglets { display: flex; gap: 6px; }
+.onglets {
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: linear-gradient(180deg, #161b32, #0c0f1e);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
 
 .onglets a {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-height: 56px;
-    border-radius: var(--radius);
-    background-color: var(--surface);
+    gap: 4px;
+    min-height: 52px;
+    border-radius: 4px;
     color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font: 700 0.62rem/1 var(--font-title);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
     text-decoration: none;
 }
 
-.onglets a span { font-size: 1.3rem; }
+.onglets .icon { width: 24px; height: 24px; }
 
-.onglets a[aria-current="page"] { background-color: var(--surface-2); color: var(--accent); }
+.onglets a[aria-current="page"] {
+    color: var(--gold-bright);
+    background: radial-gradient(80% 90% at 50% 100%, rgb(226 181 95 / 0.22), transparent 70%);
+}
 
-.onglets a:active { background-color: var(--surface-2); }
+/* Le trait lumineux au-dessus de l'onglet actif */
+.onglets a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 28%;
+    right: 28%;
+    height: 2px;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold);
+}
 
-/* ---------- Accueil ---------- */
+.onglets a[aria-current="page"] .icon { filter: drop-shadow(0 0 6px rgb(247 217 143 / 0.8)); }
 
-/* Le perso prend toute la place qui reste, son arme équipée posée à côté */
+.onglets a:active { background-color: rgb(255 255 255 / 0.05); }
+
+/* ---------- Titres de section : ——— TITRE ——— ---------- */
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 0.78rem/1 var(--font-title);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.section-title::before, .section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line-strong));
+}
+
+.section-title::after { background: linear-gradient(90deg, var(--line-strong), transparent); }
+
+.block { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- Accueil : le héros ---------- */
+
+/* Le héros est dans la zone qui défile : en descendant vers tes quêtes, il s'en va,
+   au lieu de bloquer la moitié d'un petit écran. */
+.home .hero {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+}
+
+.home .hero .player { padding: 0; }
+
+/* Le portrait dans une arche, l'arme équipée posée à côté (« juste moi avec mes stuffs ») */
 .stage {
     position: relative;
-    flex: 1;
-    min-height: 0;
+    height: clamp(120px, 24dvh, 230px);
+}
+
+/* Halo turquoise au sol, sous le portrait */
+.stage::before {
+    content: "";
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    bottom: -8px;
+    height: 22px;
+    background: radial-gradient(closest-side, rgb(70 224 200 / 0.35), transparent);
+}
+
+.portrait {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border: 2px solid var(--gold);
+    border-radius: 999px 999px 8px 8px;
+    background: radial-gradient(circle at 50% 30%, #2a3a5a, #0e1122);
+    box-shadow:
+        0 0 0 4px var(--bg),
+        0 0 0 5px var(--line-strong),
+        0 0 36px rgb(70 224 200 / 0.22);
 }
 
 .picture {
-    position: absolute;
-    inset: 0;
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: 50% 25%;
 }
 
 .equipped {
     position: absolute;
-    right: 0;
+    right: 3%;
     bottom: 0;
-    height: 55%;
-    max-width: 38%;
+    height: 88%;
+    max-width: 30%;
     object-fit: contain;
-    filter: drop-shadow(0 0 14px rgb(0 0 0 / 0.7));
+    filter: drop-shadow(0 0 12px rgb(247 217 143 / 0.45)) drop-shadow(0 6px 8px rgb(0 0 0 / 0.6));
+    animation: hover-bob 4s ease-in-out infinite;
 }
 
-.today {
+/* Petits écrans (iPhone SE) : portrait plus petit, la 1re quête se voit sans défiler */
+@media (max-height: 700px) {
+    .stage { height: 19dvh; }
+}
+
+@keyframes hover-bob {
+    50% { transform: translateY(-6px); }
+}
+
+/* ---------- Quêtes en cours (accueil) ---------- */
+
+.quest-list, .cards, .checklist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.quest-list { display: flex; flex-direction: column; gap: 8px; }
+
+.quest-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background:
+        var(--brackets),
+        linear-gradient(90deg, rgb(70 224 200 / 0.08), transparent 45%),
+        var(--surface);
+}
+
+.quest-link {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    max-height: 38%;
+    gap: 5px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.quest-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font: 700 0.95rem/1.2 var(--font-title);
+    letter-spacing: 0.03em;
+}
+
+.quest-title span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.quest-icon { flex-shrink: 0; font-size: 1.15rem; line-height: 1; }
+
+/* Le médaillon de l'icône sur les cartes de la page Quests */
+.quest-icon.big {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: radial-gradient(circle, #2a3156, #12152a);
+    box-shadow: inset 0 0 8px rgb(0 0 0 / 0.6), 0 0 12px rgb(226 181 95 / 0.15);
+    font-size: 1.35rem;
+}
+
+.quest-next {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 0.92rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.quest-next::before { content: "▸ "; color: var(--accent); }
+
+.quest-meta { color: var(--muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+
+/* Le gros losange doré : « j'ai fini cette étape » */
+.rune-button {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
     min-height: 0;
+    margin: 6px 6px 6px 2px;
+    padding: 0;
+    border: 2px solid var(--gold);
+    border-radius: 5px;
+    transform: rotate(45deg);
+    background: radial-gradient(circle, #34301d, #15140e);
+    box-shadow: 0 0 14px rgb(226 181 95 / 0.3), inset 0 0 10px rgb(0 0 0 / 0.6);
 }
 
-.today h3 { font-size: 0.95rem; color: var(--muted); }
-
-#today-habits {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    overflow-y: auto;
+.rune-button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: rotate(-45deg);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23e2b55f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 62% no-repeat;
 }
 
-#today-habits li {
-    flex-shrink: 0;
-    padding: 0 12px;
-    background-color: var(--surface);
-    border-radius: 12px;
+.rune-button:active {
+    transform: rotate(45deg) scale(0.92);
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold-deep));
+    filter: none;
 }
 
 /* ---------- Listes à cocher : étapes et habitudes ---------- */
-
-.checklist { margin: 0; padding: 0; list-style: none; }
 
 .checklist li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 
 .checklist label {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 44px;
     padding: 6px 0;
+    cursor: pointer;
 }
 
+/* La case à cocher devient un losange (une « rune ») qui s'allume en or */
 .checklist input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
     flex-shrink: 0;
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--accent);
+    width: 18px;
+    height: 18px;
+    margin: 4px 5px;
+    border: 2px solid rgb(226 181 95 / 0.75);
+    border-radius: 3px;
+    background-color: #0e1121;
+    transform: rotate(45deg);
+    box-shadow: inset 0 0 6px rgb(0 0 0 / 0.7);
+    cursor: pointer;
+    transition: background-color 0.2s, box-shadow 0.2s;
 }
 
-.step label { color: var(--muted); }
+.checklist input[type="checkbox"]:checked {
+    border-color: var(--gold-bright);
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(-45 12 12)'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23201405' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") center / 90% no-repeat,
+        linear-gradient(135deg, var(--gold-bright), var(--gold-deep));
+    box-shadow: 0 0 10px rgb(247 217 143 / 0.6);
+}
 
-.step label:has(input:checked) { text-decoration: line-through; opacity: 0.6; }
+.checklist input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.step-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.step label:has(input:checked) .step-text { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(226 181 95 / 0.5); }
+
+.step-date { flex-shrink: 0; color: var(--muted); font-size: 0.72rem; }
 
 .habit-info { display: flex; flex-direction: column; }
 
-.habit-stats { font-size: 0.8rem; color: var(--muted); }
+.habit-title { font-weight: 600; }
+
+.habit-stats { color: var(--muted); font-size: 0.78rem; }
+
+/* Accueil : chaque habitude du jour dans sa petite plaque */
+.block .habit-list { display: flex; flex-direction: column; gap: 6px; }
+
+.block .habit-list li {
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, rgb(226 181 95 / 0.06), transparent 50%), var(--surface);
+}
 
 /* Les 7 derniers jours d'une habitude : touche une pastille pour rattraper un oubli */
 .history {
     flex-basis: 100%;
     display: flex;
-    gap: 4px;
-    padding: 0 0 8px 32px;
+    gap: 5px;
+    padding: 0 0 8px 34px;
 }
 
 .dot {
@@ -308,73 +713,175 @@ button:disabled { opacity: 0.45; cursor: default; }
     height: 26px;
     min-height: 0;
     padding: 0;
+    border: 1px solid var(--line);
     border-radius: 50%;
-    background-color: var(--surface-2);
+    background: var(--surface-2);
+    box-shadow: none;
     color: var(--muted);
-    font-size: 0.65rem;
+    font-size: 0.62rem;
 }
 
-.dot.done { background-color: var(--accent); color: var(--bg); }
+.dot.done {
+    border-color: var(--gold-bright);
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold-deep));
+    color: #24170a;
+}
 
 .dot.today { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* ---------- Cartes (projets, amis) ---------- */
+/* ---------- Cartes (quêtes, amis) ---------- */
 
-.cards {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.cards { display: flex; flex-direction: column; gap: 12px; }
+
+.card { padding: 12px 14px; }
+
+.card-head { display: flex; align-items: center; gap: 10px; }
+
+.card-titles { flex: 1; min-width: 0; }
+
+.card-title {
+    flex: 1;
+    min-width: 0;
+    font: 700 1.02rem/1.2 var(--font-title);
+    letter-spacing: 0.03em;
+    overflow-wrap: anywhere;
 }
-
-.card {
-    padding: 12px 14px;
-    background-color: var(--surface);
-    border-radius: var(--radius);
-}
-
-.card-head { display: flex; align-items: center; gap: 8px; }
-
-.card-title { flex: 1; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 
 .card-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 2px;
-    font-size: 0.85rem;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 4px;
     color: var(--muted);
+    font-size: 0.78rem;
 }
+
+.pill {
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.04);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.pill.gain { border-color: rgb(70 224 200 / 0.45); color: var(--accent); }
+
+.pill.done { border-color: var(--line-strong); color: var(--gold-bright); }
+
+.pill.late-projects { border-color: rgb(255 107 107 / 0.5); color: var(--late); }
+
+.pill.d-day { border-color: rgb(255 200 87 / 0.5); color: var(--today); }
+
+.progress-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+
+.progress-line .mini-bar { flex: 1; }
+
+.progress-count { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
 .mini-bar {
-    height: 6px;
-    margin-top: 8px;
-    background-color: var(--surface-2);
-    border-radius: 999px;
+    display: block;
+    height: 8px;
     overflow: hidden;
+    border: 1px solid rgb(226 181 95 / 0.25);
+    border-radius: 2px;
+    background: #090b16;
 }
 
-.mini-bar div { height: 100%; background-color: var(--accent); border-radius: 999px; }
+.mini-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+    box-shadow: 0 0 8px rgb(70 224 200 / 0.6);
+}
+
+/* La prochaine étape, mise en avant dans la carte */
+.next-step {
+    margin-top: 10px;
+    padding: 2px 10px;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: linear-gradient(90deg, rgb(70 224 200 / 0.12), transparent);
+}
+
+.next-label {
+    padding-top: 8px;
+    color: var(--accent);
+    font: 700 0.62rem/1 var(--font-title);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.next-step label { font-weight: 600; }
+
+/* Toutes les étapes, dans un tiroir */
+.all-steps { margin-top: 6px; }
+
+.all-steps summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+.all-steps summary::-webkit-details-marker { display: none; }
+
+.all-steps summary::before {
+    content: "▸";
+    color: var(--gold);
+    transition: transform 0.2s;
+}
+
+.all-steps[open] > summary::before { transform: rotate(90deg); }
+
+.steps { padding-left: 2px; }
+
+.add-step { display: flex; gap: 8px; margin: 6px 0 4px; }
+
+.add-step input { flex: 1; min-height: 40px; }
+
+.add-step .chip { flex-shrink: 0; min-height: 40px; }
 
 .card-subtitle {
     margin-top: 10px;
-    font-size: 0.75rem;
+    color: var(--gold);
+    font: 700 0.68rem/1 var(--font-title);
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--muted);
 }
 
-.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 
 .late-projects { color: var(--late); }
 
 .d-day { color: var(--today); }
 
-.completed summary { padding: 10px 4px; color: var(--muted); font-weight: 600; cursor: pointer; }
+/* Arrivée depuis l'accueil : la carte s'illumine un instant */
+.card.highlight { animation: highlight 1.6s ease-out; }
 
-.completed .card { opacity: 0.8; }
+@keyframes highlight {
+    from { box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgb(70 224 200 / 0.55); }
+}
+
+.completed summary {
+    padding: 10px 4px;
+    color: var(--muted);
+    font-family: var(--font-title);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+}
+
+.completed .cards { margin-top: 4px; }
+
+.completed .card { opacity: 0.85; }
 
 .plain-list { margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
 
@@ -382,28 +889,24 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- Textes d'aide, panneaux ---------- */
 
-.empty, .hint { color: var(--muted); font-size: 0.9rem; }
+.empty, .hint { color: var(--muted); font-size: 0.88rem; }
 
-.empty { padding: 16px; text-align: center; }
+.empty { padding: 16px; font-style: italic; text-align: center; }
 
 .empty a, .hint a { color: var(--accent); }
 
 .center { text-align: center; }
-
-.section-title { margin-top: 4px; font-size: 1rem; }
 
 .panel {
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 14px;
-    background-color: var(--surface);
-    border-radius: var(--radius);
 }
 
-.panel form { display: flex; flex-direction: column; gap: 10px; }
+.panel h3 { font: 700 1rem/1.2 var(--font-title); letter-spacing: 0.05em; }
 
-.panel button:not(.primary) { background-color: var(--surface-2); }
+.panel form { display: flex; flex-direction: column; gap: 10px; }
 
 .panel summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 
@@ -415,44 +918,137 @@ dialog {
     width: min(92vw, 420px);
     max-height: 88dvh;
     padding: 20px;
-    border: none;
-    border-radius: var(--radius);
-    background-color: var(--surface);
     color: var(--text);
+    background:
+        var(--brackets),
+        radial-gradient(120% 60% at 50% 0%, rgb(70 224 200 / 0.08), transparent 60%),
+        var(--surface);
 }
 
-dialog::backdrop { background-color: rgb(0 0 0 / 0.6); }
+dialog::backdrop { background-color: rgb(3 4 10 / 0.7); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+dialog[open] { animation: dialog-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+
+@keyframes dialog-in {
+    from { opacity: 0; transform: scale(0.94) translateY(8px); }
+}
 
 dialog form { display: flex; flex-direction: column; gap: 12px; }
 
-dialog h3 { font-size: 1.15rem; }
+dialog h3 {
+    color: var(--gold-bright);
+    font: 700 1.15rem/1.2 var(--font-title);
+    letter-spacing: 0.06em;
+}
 
-dialog h4 { margin-top: 6px; font-size: 0.9rem; color: var(--muted); }
+dialog h4 {
+    margin-top: 6px;
+    color: var(--gold);
+    font: 700 0.72rem/1 var(--font-title);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
 
 dialog label:not(.button) {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-size: 0.9rem;
     color: var(--muted);
+    font-size: 0.9rem;
 }
 
-dialog button:not(.primary, .danger), dialog .button { background-color: var(--surface-2); }
-
 /* 16px minimum : en dessous, l'iPhone zoome tout seul sur le champ */
-input:not([type="checkbox"]), textarea, select {
+input:not([type="checkbox"], [type="radio"]), textarea, select {
     width: 100%;
     min-height: 44px;
     padding: 10px;
-    border: none;
-    border-radius: 10px;
-    background-color: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background-color: #0e1121;
     color: var(--text);
     font: inherit;
     font-size: 16px;
+    box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.6);
 }
 
-textarea { min-height: 100px; resize: vertical; }
+input:focus, textarea:focus, select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 2px rgb(226 181 95 / 0.25); }
+
+textarea { min-height: 110px; resize: vertical; }
+
+/* Choix de l'icône d'une quête : une grille de médaillons, le choisi s'allume */
+.icon-picker {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.icon-picker legend {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+dialog .icon-picker label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface-2);
+    font-size: 1.3rem;
+    cursor: pointer;
+}
+
+.icon-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+dialog .icon-picker label:has(input:checked) {
+    border-color: var(--gold-bright);
+    background: radial-gradient(circle, #4a3f22, var(--surface-2));
+    box-shadow: 0 0 12px rgb(226 181 95 / 0.5);
+}
+
+dialog .icon-picker label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.date-row { display: flex; gap: 8px; }
+
+.date-row input { flex: 1; min-width: 0; }
+
+.date-row .chip { flex-shrink: 0; min-height: 44px; }
+
+/* Interrupteur (son) */
+dialog label.switch {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.switch-text { display: flex; flex-direction: column; gap: 2px; }
+
+.switch input {
+    -webkit-appearance: none;
+    appearance: none;
+    flex-shrink: 0;
+    width: 48px;
+    height: 28px;
+    margin: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: radial-gradient(circle at 13px 50%, var(--muted) 9px, transparent 10px), #0e1121;
+    cursor: pointer;
+}
+
+.switch input:checked {
+    background: radial-gradient(circle at calc(100% - 13px) 50%, #24170a 9px, transparent 10px), linear-gradient(180deg, var(--gold-bright), var(--gold-deep));
+}
+
+dialog button:not(.primary, .danger, .chip), dialog .button { background: linear-gradient(180deg, #2a3152, #1f2541); }
 
 /* Invisible mais toujours cliquable par son <label for> ou par .click() (iPhone compris) */
 .visually-hidden {
@@ -475,36 +1071,168 @@ textarea { min-height: 100px; resize: vertical; }
     transform: translateX(-50%);
     display: none;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     width: max-content;
-    max-width: calc(100vw - 32px);
-    padding: 8px 8px 8px 16px;
-    border: none;
-    border-radius: 999px;
-    background-color: var(--surface-2);
+    max-width: calc(100vw - 24px);
+    padding: 6px 6px 6px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 22px;
+    background: linear-gradient(180deg, #232a48, #161b31);
     color: var(--text);
     font-weight: 600;
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.55), 0 0 16px rgb(226 181 95 / 0.15);
     animation: toast-in 0.25s ease-out;
 }
 
 .toast.visible { display: flex; }
 
-.toast span { padding: 6px 8px 6px 0; }
+/* Deux lignes au plus : un toast ne doit pas cacher la moitié de l'écran */
+.toast span {
+    display: -webkit-box;
+    flex: 1;
+    min-width: 0;
+    padding: 6px 4px 6px 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
 
 .toast button {
+    flex-shrink: 0;
     min-height: 34px;
     padding: 4px 12px;
     border-radius: 999px;
-    background-color: var(--accent);
-    color: var(--bg);
+    box-shadow: none;
+    font-size: 0.85rem;
+}
+
+.toast button:last-child {
+    border-color: #f9e2a6;
+    background: linear-gradient(180deg, var(--gold-bright), var(--gold-deep));
+    color: #24170a;
 }
 
 @keyframes toast-in {
     from { opacity: 0; transform: translate(-50%, 12px); }
 }
 
-/* ---------- Inventaire ---------- */
+/* ---------- Effets : +XP, étincelles, écran de level-up (js/fx.js) ---------- */
+
+.fx-float {
+    position: fixed;
+    z-index: 50;
+    pointer-events: none;
+    color: var(--accent-2);
+    font: 800 1.05rem/1 var(--font-title);
+    white-space: nowrap;
+    text-shadow: 0 0 10px rgb(70 224 200 / 0.9), 0 2px 0 #000;
+    animation: float-up 1.2s ease-out forwards;
+}
+
+.fx-float.loss { color: var(--late); text-shadow: 0 0 10px rgb(255 107 107 / 0.8), 0 2px 0 #000; }
+
+@keyframes float-up {
+    0% { opacity: 0; transform: translate(-50%, -60%) scale(0.7); }
+    15% { opacity: 1; transform: translate(-50%, -120%) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -330%) scale(1); }
+}
+
+.fx-spark {
+    position: fixed;
+    z-index: 50;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: var(--gold-bright);
+    box-shadow: 0 0 8px var(--gold);
+    pointer-events: none;
+    animation: spark 0.6s ease-out forwards;
+}
+
+@keyframes spark {
+    to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+}
+
+/* Écran « LEVEL UP » / « QUEST COMPLETE » (popover : au-dessus de tout) */
+.celebrate {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 24px;
+    overflow: hidden;
+    display: none;
+    place-items: center;
+    border: none;
+    background: radial-gradient(circle at 50% 45%, rgb(10 12 26 / 0.88), rgb(3 4 10 / 0.95) 70%);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.celebrate.visible { display: grid; animation: fade-in 0.3s ease-out; }
+
+@keyframes fade-in {
+    from { opacity: 0; }
+}
+
+/* Les rayons de lumière qui tournent derrière */
+.celebrate-rays {
+    position: absolute;
+    inset: -50%;
+    background: repeating-conic-gradient(rgb(247 217 143 / 0.14) 0deg 6deg, transparent 6deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 50%);
+    mask-image: radial-gradient(circle, #000 8%, transparent 50%);
+    animation: spin 20s linear infinite;
+}
+
+.celebrate[data-kind="quest"] .celebrate-rays {
+    background: repeating-conic-gradient(rgb(70 224 200 / 0.16) 0deg 6deg, transparent 6deg 18deg);
+}
+
+@keyframes spin {
+    to { transform: rotate(1turn); }
+}
+
+.celebrate-card {
+    position: relative;
+    max-width: 420px;
+    text-align: center;
+    animation: pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+}
+
+@keyframes pop {
+    from { opacity: 0; transform: scale(0.4); }
+}
+
+.celebrate-kicker {
+    color: var(--gold);
+    font: 800 1rem/1 var(--font-title);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+}
+
+.celebrate-big {
+    margin: 12px 0;
+    color: var(--gold-bright);
+    font: 900 clamp(4rem, 26vw, 7rem)/1 var(--font-title);
+    text-shadow: 0 0 28px rgb(247 217 143 / 0.7), 0 4px 0 #6b4a17;
+    overflow-wrap: anywhere;
+}
+
+.celebrate[data-kind="quest"] .celebrate-big { font-size: clamp(1.7rem, 9vw, 2.6rem); line-height: 1.15; }
+
+.celebrate[data-kind="quest"] .celebrate-kicker { color: var(--accent); }
+
+.celebrate-line { font-weight: 700; }
+
+.celebrate-hint { margin-top: 22px; color: #c3c9de; font-size: 0.75rem; letter-spacing: 0.1em; }
+
+/* ---------- Armurerie (inventaire) ---------- */
 
 .rarity-3 { --rarity: var(--rare-3); }
 .rarity-4 { --rarity: var(--rare-4); }
@@ -512,7 +1240,7 @@ textarea { min-height: 100px; resize: vertical; }
 
 .gacha { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 
-#pull-hint { font-weight: 600; }
+#pull-hint { font-weight: 700; }
 
 .gacha .primary { flex-shrink: 0; }
 
@@ -533,13 +1261,13 @@ textarea { min-height: 100px; resize: vertical; }
     flex-direction: column;
     gap: 2px;
     padding: 18px 4px 6px;
-    border: 2px solid transparent;
-    border-radius: 12px;
-    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--rarity) 45%, transparent);
+    border-radius: var(--radius);
     background: linear-gradient(to top, color-mix(in srgb, var(--rarity) 35%, var(--surface)), var(--surface) 70%);
+    box-shadow: inset 0 0 14px rgb(0 0 0 / 0.5);
 }
 
-.weapon img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.weapon img { flex: 1; min-height: 0; width: 100%; object-fit: contain; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rarity) 60%, transparent)); }
 
 .weapon-name { font-size: 0.7rem; line-height: 1.2; }
 
@@ -547,28 +1275,31 @@ textarea { min-height: 100px; resize: vertical; }
 
 .weapon-count { position: absolute; top: 4px; right: 8px; font-size: 0.75rem; }
 
-.weapon.is-equipped { border-color: var(--accent); }
+.weapon.is-equipped { border-color: var(--gold-bright); box-shadow: 0 0 14px rgb(226 181 95 / 0.45), inset 0 0 14px rgb(0 0 0 / 0.5); }
 
 .weapon.is-equipped::after {
     content: "Equipped";
     position: absolute;
     top: 4px;
     left: 8px;
-    font-size: 0.6rem;
-    color: var(--accent);
+    color: var(--gold-bright);
+    font: 700 0.55rem/1 var(--font-title);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 /* Pas encore obtenue : silhouette */
-.weapon.locked:disabled { opacity: 1; }
+.weapon.locked:disabled { opacity: 1; filter: none; }
 
 .weapon.locked img { filter: brightness(0) opacity(0.4); }
 
 .weapon.locked .weapon-name { color: var(--muted); }
 
-.pull-dialog { text-align: center; }
+.pull-dialog { overflow: hidden; text-align: center; }
 
 .pull-card {
     --rarity: var(--rare-3);
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -578,6 +1309,18 @@ textarea { min-height: 100px; resize: vertical; }
     border-radius: var(--radius);
     background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rarity) 45%, transparent), transparent 70%);
     animation: reveal 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+/* Rayons de la couleur de la rareté derrière l'arme tirée */
+.pull-card::before {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    z-index: -1;
+    background: repeating-conic-gradient(color-mix(in srgb, var(--rarity) 30%, transparent) 0deg 7deg, transparent 7deg 20deg);
+    -webkit-mask-image: radial-gradient(circle, #000 5%, transparent 45%);
+    mask-image: radial-gradient(circle, #000 5%, transparent 45%);
+    animation: spin 16s linear infinite;
 }
 
 .pull-card.rarity-4 { --rarity: var(--rare-4); }
@@ -590,28 +1333,30 @@ textarea { min-height: 100px; resize: vertical; }
     filter: drop-shadow(0 0 16px var(--rarity));
 }
 
+.pull-card h3 { font-size: 1.3rem; }
+
 .pull-card .stars { font-size: 1.3rem; }
 
 .badge {
     padding: 2px 10px;
     border-radius: 999px;
-    background-color: var(--accent);
-    color: var(--bg);
+    background: linear-gradient(180deg, var(--gold-bright), var(--gold-deep));
+    color: #24170a;
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 800;
 }
 
 @keyframes reveal {
     from { opacity: 0; transform: scale(0.5) rotate(-8deg); }
 }
 
-/* ---------- Amis ---------- */
+/* ---------- Guilde (amis) ---------- */
 
 .friend-weapon { width: 48px; height: 48px; object-fit: contain; }
 
-.friend-nickname { font-size: 0.85rem; font-style: italic; color: var(--muted); }
+.friend-nickname { color: var(--muted); font-size: 0.85rem; font-style: italic; }
 
-.friend-level { color: var(--accent); font-weight: 700; }
+.friend-level { color: var(--gold-bright); font-family: var(--font-title); font-weight: 800; }
 
 /* ---------- Galerie des preuves ---------- */
 
@@ -631,8 +1376,8 @@ textarea { min-height: 100px; resize: vertical; }
     width: 100%;
     max-height: 60dvh;
     object-fit: contain;
+    border-radius: var(--radius);
     background-color: #000;
-    border-radius: 10px;
 }
 
 .proof-caption {
@@ -641,12 +1386,14 @@ textarea { min-height: 100px; resize: vertical; }
     justify-content: space-between;
     gap: 8px;
     margin-top: 6px;
-    font-size: 0.85rem;
     color: var(--muted);
+    font-size: 0.85rem;
 }
 
-/* Moins d'animations si l'utilisateur l'a demandé dans les réglages du téléphone */
+/* Moins d'animations si tu l'as demandé dans les réglages du téléphone (Accessibilité → Animation) */
 @media (prefers-reduced-motion: reduce) {
+    body::before, #remplissage::after, .equipped, .celebrate-rays, .pull-card::before { animation: none; }
     #remplissage { transition: none; }
-    .pull-card, .toast { animation: none; }
+    .pull-card, .toast, .celebrate-card, .celebrate.visible, dialog[open], .card.highlight { animation: none; }
+    .fx-float { animation-duration: 0.01s; }
 }

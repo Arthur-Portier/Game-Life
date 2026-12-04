@@ -24,7 +24,7 @@ function withFakeStorage(initial, run){
 }
 
 test("normalizeState(): rien de sauvegardé → state par défaut.", () => {
-    const expected = {playerId: "id1", name: "Player", nickname: "Rookie", projects: [], inventory: [], equipped: null, friends: []};
+    const expected = {playerId: "id1", name: "Player", nickname: "Rookie", projects: [], inventory: [], equipped: null, friends: [], prefs: {sound: true}};
     assert.deepEqual(normalizeState({}, idMaker()), expected);
     assert.deepEqual(normalizeState(null, idMaker()), expected);
     assert.deepEqual(normalizeState("garbage", idMaker()), expected);
@@ -43,10 +43,11 @@ test("normalizeState(): migre une sauvegarde d'octobre (pas d'id, pas d'habits, 
         playerId: "id1",
         name: "Arthurooo",
         nickname: "loser",
-        projects: [{id: "id2", title: "Force", steps: [{text: "Bench 100 kg", done: true}], due: "2026-12-31", habits: []}],
+        projects: [{id: "id2", title: "Force", icon: "", steps: [{text: "Bench 100 kg", done: true}], due: "2026-12-31", habits: []}],
         inventory: [],
         equipped: null,
         friends: [],
+        prefs: {sound: true},
     });
 });
 
@@ -60,8 +61,8 @@ test("normalizeState(): normaliser deux fois ne change rien (et ne crée pas de 
 test("normalizeState(): très vieilles formes de projets.", () => {
     const state = normalizeState({projects: ["Bench 100 kg", [], null, {title: "X", description: "a\n\nb"}]}, idMaker());
     assert.deepEqual(state.projects, [
-        {id: "id2", title: "Bench 100 kg", steps: [], due: "", habits: []},
-        {id: "id3", title: "X", steps: [{text: "a", done: false}, {text: "b", done: false}], due: "", habits: []},
+        {id: "id2", title: "Bench 100 kg", icon: "", steps: [], due: "", habits: []},
+        {id: "id3", title: "X", icon: "", steps: [{text: "a", done: false}, {text: "b", done: false}], due: "", habits: []},
     ]);
 });
 
@@ -121,4 +122,24 @@ test("normalizeState(): les amis invalides sont retirés.", () => {
     const friend = {id: "f", name: "Tom", nickname: "", level: 2, xp: 120, date: "2026-12-01", projects: [], habits: [], weapons: [], equipped: null};
     const state = normalizeState({friends: [friend, {name: "no id"}, "x"]}, idMaker());
     assert.deepEqual(state.friends, [friend]);
+});
+
+test("normalizeState(): icône, jour de chaque étape cochée, réglage du son.", () => {
+    const state = normalizeState({
+        prefs: {sound: false},
+        projects: [{title: "Horizon", icon: " 🎮 ", steps: [
+            {text: "Q1", done: true, doneOn: "2026-12-01"},
+            {text: "Q2", done: true, doneOn: "hier"},          // date illisible → oubliée
+            {text: "Q3", done: false, doneOn: "2026-12-02"},   // pas cochée → pas de date
+        ]}, {title: "Bad icon", icon: "<script>alert(1)</script>"}],
+    }, idMaker());
+    assert.deepEqual(state.prefs, {sound: false});
+    assert.equal(state.projects[0].icon, "🎮");
+    assert.equal(state.projects[1].icon, "");
+    assert.deepEqual(state.projects[0].steps, [
+        {text: "Q1", done: true, doneOn: "2026-12-01"},
+        {text: "Q2", done: true},
+        {text: "Q3", done: false},
+    ]);
+    assert.deepEqual(normalizeState({prefs: "nope"}, idMaker()).prefs, {sound: true});
 });

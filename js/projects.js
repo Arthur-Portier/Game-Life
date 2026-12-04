@@ -1,11 +1,13 @@
-import { load, save, makeId } from "./storage.js";
-import { daysLeft, parseSteps, mergeSteps, projectProgress, isProjectComplete, todayString, deadlineLabel, totalXp, projectXp, habitXp, percentDone } from "./rules.js";
-import { renderPlayer, el, habitRow } from "./render.js";
-import { announceXp, pickProof, proofAction, setHabitDay } from "./ui.js";
+import { load, save, makeId, normalizeIcon } from "./storage.js";
+import { daysLeft, parseSteps, mergeSteps, projectProgress, isProjectFinished, todayString, deadlineLabel, totalXp, projectXp, habitXp, percentDone, nextSteps, lastProgress, lastStepDone, relativeDay, stepsDoneSince, weekStart } from "./rules.js";
+import { renderPlayer, el, habitRow, questIcon, questOrder } from "./render.js";
+import { announceXp, pickProof, setHabitDay, showToast, checkStep } from "./ui.js";
+import { setSound } from "./fx.js";
 import { listProofs, countProofs, deleteProof, deleteProjectProofs } from "./proofs.js";
 import { setupApp } from "./pwa.js";
 
 const state = load();
+setSound(state.prefs.sound);
 
 //#region project dialog : le même <dialog> sert à créer ET à modifier
 
@@ -18,14 +20,18 @@ document.getElementById("new-project")
 .addEventListener("click", () => openProjectDialog(null));
 document.getElementById("cancel-project-creation")
 .addEventListener("click", () => dialog.close());
+// Sur iPhone, un champ date ne se vide pas facilement : ce bouton le fait.
+document.getElementById("clear-due")
+.addEventListener("click", () => { form_project.elements["due"].value = ""; });
 
 function openProjectDialog(project){
     editedProject = project;
     form_project.reset();
-    document.getElementById("project-dialog-title").textContent = project ? "Edit project" : "New project";
+    document.getElementById("project-dialog-title").textContent = project ? "Edit quest" : "New quest";
     deleteProjectButton.hidden = project === null;
     if (project){
         form_project.elements["title"].value = project.title;
+        form_project.elements["icon"].value = questIcon(project); // coche le bouton radio de cette icône
         form_project.elements["steps"].value = project.steps.map(step => step.text).join("\n");
         form_project.elements["due"].value = project.due;
     }
@@ -35,10 +41,12 @@ function openProjectDialog(project){
 // method="dialog" : le navigateur ferme la fenêtre tout seul après l'événement submit.
 form_project.addEventListener("submit", () => {
     const data = new FormData(form_project);
-    const title = data.get("title").trim() || "Untitled project";
+    const title = data.get("title").trim() || "Untitled quest";
+    const icon = normalizeIcon(data.get("icon") ?? "");
     const xpBefore = totalXp(state);
     if (editedProject){
         editedProject.title = title;
+        editedProject.icon = icon || editedProject.icon;
         editedProject.steps = mergeSteps(editedProject.steps, data.get("steps"));
         editedProject.due = data.get("due");
     }
@@ -46,6 +54,7 @@ form_project.addEventListener("submit", () => {
         state.projects.push({
             id: makeId(),
             title,
+            icon,
             steps: parseSteps(data.get("steps")),
             due: data.get("due"),
             habits: [],
@@ -53,7 +62,7 @@ form_project.addEventListener("submit", () => {
     }
     save(state);
     render();
-    announceXp(xpBefore, totalXp(state), { note: editedProject ? "Project saved" : "Project created 🎯" });
+    announceXp(xpBefore, totalXp(state), { note: editedProject ? "Quest saved" : `Quest started ${icon || "🎯"}` });
 });
 
 deleteProjectButton.addEventListener("click", () => {
@@ -68,7 +77,7 @@ deleteProjectButton.addEventListener("click", () => {
     save(state);
     dialog.close();
     render();
-    announceXp(xpBefore, totalXp(state), { note: "Project deleted" });
+    announceXp(xpBefore, totalXp(state), { note: "Quest deleted" });
     deleteProjectProofs(project.id).catch(error => console.warn(error)); // ses photos aussi
 });
 
@@ -134,86 +143,103 @@ deleteHabitButton.addEventListener("click", () => {
 
 //#region render
 
+// Quêtes dont la liste complète des étapes est dépliée. C'est de l'affichage, pas des données :
+// pas dans state, pas sauvegardé. Sans ça, chaque render() (qui recrée les cartes) replierait tout.
+const openSteps = new Set();
+
+// Texte en cours de saisie dans chaque champ « Add a step… » (id de quête → texte), et la quête dont
+// le champ doit garder le clavier ouvert après un ajout. Même raison : render() recrée les champs.
+const stepDrafts = new Map();
+let keepFocusOn = null;
+
+const ordered = questOrder();
+
 function render(){
     renderPlayer(state);
     renderProjects();
 }
 
-// Projet « terminé » = au moins une étape, et toutes cochées. Il part dans « Completed »
-// (on ne le supprime pas : son XP compte toujours). Un projet sans étape (que des habitudes)
-// reste dans la liste, même si isProjectComplete le considère complet.
-function isFinished(project){
-    return project.steps.length > 0 && isProjectComplete(project);
-}
-
-// Deadline la plus proche en premier ; "AAAA-MM-JJ" se compare comme du texte.
-// Les projets sans deadline vont à la fin.
-function byDeadline(a, b){
-    return (a.due || "9999-12-31").localeCompare(b.due || "9999-12-31");
-}
-
 function renderProjects(){
     const today = todayString(new Date());
     // filter() renvoie un nouveau tableau : sort() ne change donc pas l'ordre de state.projects
-    const active = state.projects.filter(project => !isFinished(project)).sort(byDeadline);
-    const finished = state.projects.filter(isFinished);
+    const active = ordered(state.projects.filter(project => !isProjectFinished(project)));
+    const finished = state.projects.filter(isProjectFinished);
     document.getElementById("projects-steps").replaceChildren(...active.map(project => projectCard(project, today)));
     document.getElementById("completed-projects").replaceChildren(...finished.map(project => projectCard(project, today)));
     document.getElementById("completed-count").textContent = finished.length;
     document.getElementById("completed-section").hidden = finished.length === 0;
     document.getElementById("no-projects").hidden = state.projects.length > 0;
+    if (keepFocusOn !== null){
+        // Toujours dans le geste « Add » : l'iPhone garde donc le clavier ouvert pour l'étape suivante.
+        document.querySelector(`#p-${keepFocusOn} .add-step input`)?.focus({ preventScroll: true });
+        keepFocusOn = null;
+    }
     refreshProofCounts();
 }
 
 function projectCard(project, today){
-    const card = el("li", "card");
+    const card = el("li", "card quest-card");
+    card.id = `p-${project.id}`; // l'accueil fait un lien vers html/projects.html#p-<id>
 
     const head = el("div", "card-head");
     const edit = el("button", "icon-button", "✏️");
     edit.type = "button";
     edit.setAttribute("aria-label", `Edit ${project.title}`);
     edit.addEventListener("click", () => openProjectDialog(project));
-    head.append(el("h3", "card-title", project.title), edit);
+    const titles = el("div", "card-titles");
+    titles.append(el("h3", "card-title", project.title), questMeta(project, today));
+    head.append(el("span", "quest-icon big", questIcon(project)), titles, edit);
     card.append(head);
 
     const { done, total } = projectProgress(project);
-    const meta = el("p", "card-meta");
-    if (project.due){
-        const days = daysLeft(project.due, today);
-        const deadline = el("span", "", deadlineLabel(days));
-        if (days < 0){
-            deadline.classList.add("late-projects");
-        }
-        if (days === 0){
-            deadline.classList.add("d-day");
-        }
-        meta.append(deadline);
-    }
-    else {
-        meta.append(el("span", "", "No deadline"));
-    }
     if (total > 0){
-        meta.append(el("span", "", `${done}/${total} steps`));
-    }
-    card.append(meta);
-
-    if (total > 0){
+        const percent = Math.floor(percentDone(done, total));
+        const progress = el("div", "progress-line");
         const bar = el("div", "mini-bar");
-        const fill = el("div");
-        fill.style.width = `${percentDone(done, total)}%`;
+        const fill = el("div", "mini-fill");
+        fill.style.width = `${percent}%`;
         bar.append(fill);
-        const steps = el("ul", "checklist");
-        for (const step of project.steps){
-            steps.append(stepItem(project, step));
-        }
-        card.append(bar, steps);
+        progress.append(bar, el("span", "progress-count", `${done}/${total} · ${percent}%`));
+        card.append(progress);
     }
+
+    // La prochaine étape, en grand : c'est celle que tu vas faire ce soir.
+    const [next] = nextSteps(project, 1);
+    if (next){
+        const box = el("div", "next-step");
+        const list = el("ul", "checklist");
+        list.append(stepItem(project, next, today));
+        box.append(el("p", "next-label", "Next step"), list);
+        card.append(box);
+    }
+
+    // Toutes les étapes, repliées par défaut : un jeu peut en avoir 40.
+    const all = el("details", "all-steps");
+    all.open = openSteps.has(project.id) || total === 0;
+    all.addEventListener("toggle", () => {
+        if (all.open){
+            openSteps.add(project.id);
+        }
+        else {
+            openSteps.delete(project.id);
+        }
+    });
+    all.append(el("summary", "", total > 0 ? `All steps (${total})` : "Steps"));
+    if (total > 0){
+        const list = el("ul", "checklist steps");
+        for (const step of project.steps){
+            list.append(stepItem(project, step, today));
+        }
+        all.append(list);
+    }
+    all.append(addStepForm(project));
+    card.append(all);
 
     if (project.habits.length > 0){
-        const habits = el("ul", "checklist");
+        const habits = el("ul", "checklist habit-list");
         for (const habit of project.habits){
             const row = habitRow(habit, today,
-                (date, isDone) => setHabitDay(state, project, habit, date, isDone, render), true);
+                (date, isDone, origin) => setHabitDay(state, project, habit, date, isDone, render, origin), true);
             const editHabit = el("button", "icon-button small", "✏️");
             editHabit.type = "button";
             editHabit.setAttribute("aria-label", `Edit ${habit.title}`);
@@ -236,27 +262,99 @@ function projectCard(project, today){
     return card;
 }
 
-function stepItem(project, step){
+// Sous le titre : la deadline s'il y en a une, sinon quand la quête a avancé pour la dernière fois.
+// Sans deadline, c'est ce qui compte : « tu y as joué hier », « +3 étapes cette semaine ».
+function questMeta(project, today){
+    const meta = el("p", "card-meta");
+    if (project.due){
+        const days = daysLeft(project.due, today);
+        const deadline = el("span", "pill", deadlineLabel(days));
+        if (days < 0){
+            deadline.classList.add("late-projects");
+        }
+        if (days === 0){
+            deadline.classList.add("d-day");
+        }
+        meta.append(deadline);
+    }
+    const last = lastProgress(project);
+    if (isProjectFinished(project)){
+        const completed = lastStepDone(project);
+        meta.append(el("span", "pill done", completed ? `Completed ${relativeDay(completed, today)}` : "Completed"));
+    }
+    else if (last){
+        meta.append(el("span", "", `Last progress ${relativeDay(last, today)}`));
+    }
+    else if (projectProgress(project).done === 0 && project.steps.length > 0){
+        meta.append(el("span", "", "Not started yet"));
+    }
+    // (étapes cochées avant décembre 2026 : pas de date connue, on n'affiche rien plutôt que d'inventer)
+    const thisWeek = stepsDoneSince(project, weekStart(today));
+    if (thisWeek > 0 && !isProjectFinished(project)){
+        meta.append(el("span", "pill gain", `+${thisWeek} this week`));
+    }
+    return meta;
+}
+
+function stepItem(project, step, today){
     const item = el("li", "step");
     const label = el("label");
-    const checkbox = el("input");
+    const checkbox = el("input", "rune");
     checkbox.type = "checkbox";
     checkbox.checked = step.done;
     // La fonction fléchée « se souvient » de step (closure) : c'est bien CETTE étape qu'on modifie.
+    // checkStep (ui.js) : markStep → save → render, effets, Undo, protection contre le double toucher.
     checkbox.addEventListener("change", () => {
-        const xpBefore = totalXp(state);
-        const wasFinished = isFinished(project);
-        step.done = checkbox.checked;
-        save(state);
-        render();
-        announceXp(xpBefore, totalXp(state), {
-            note: !wasFinished && isFinished(project) ? "Project complete! 🏆" : "",
-            action: step.done ? proofAction(project.id, step.text, render) : null,
-        });
+        const applied = checkStep(state, project, step, checkbox.checked, render, checkbox.getBoundingClientRect());
+        if (!applied){
+            checkbox.checked = step.done; // toucher ignoré : la case revient à ce qui est enregistré
+        }
     });
-    label.append(checkbox, el("span", "", step.text));
+    label.append(checkbox, el("span", "step-text", step.text));
+    if (step.done && step.doneOn){
+        label.append(el("span", "step-date", relativeDay(step.doneOn, today)));
+    }
     item.append(label);
     return item;
+}
+
+// Ajouter UNE étape sans retaper toute la liste (tu viens de débloquer une quête que tu n'avais pas notée).
+function addStepForm(project){
+    const form = el("form", "add-step");
+    const input = el("input");
+    input.name = "step";
+    input.required = true;
+    input.maxLength = 120;
+    input.placeholder = "Add a step…";
+    input.value = stepDrafts.get(project.id) ?? "";
+    input.enterKeyHint = "enter"; // le clavier reste ouvert : on peut en ajouter plusieurs d'affilée
+    input.addEventListener("input", () => {
+        if (input.value === ""){
+            stepDrafts.delete(project.id);
+        }
+        else {
+            stepDrafts.set(project.id, input.value);
+        }
+    });
+    input.setAttribute("aria-label", `New step for ${project.title}`);
+    const button = el("button", "chip", "Add");
+    button.type = "submit";
+    form.append(input, button);
+    form.addEventListener("submit", event => {
+        event.preventDefault(); // pas de rechargement de la page
+        const text = input.value.trim();
+        if (text === ""){
+            return;
+        }
+        project.steps.push({ text, done: false });
+        openSteps.add(project.id);
+        stepDrafts.delete(project.id);
+        keepFocusOn = project.id;
+        save(state);
+        render();
+        showToast("Step added ✓");
+    });
+    return form;
 }
 
 function chip(text, onClick){
@@ -277,6 +375,19 @@ async function refreshProofCounts(){
     catch (error){
         console.warn(error);
     }
+}
+
+// Arrivée depuis l'accueil (html/projects.html#p-<id>) : on montre cette quête, liste dépliée.
+function revealFromHash(){
+    const match = location.hash.match(/^#p-([\w-]+)$/);
+    if (match === null || !state.projects.some(project => project.id === match[1])){
+        return;
+    }
+    openSteps.add(match[1]);
+    render();
+    const card = document.getElementById(`p-${match[1]}`);
+    card.scrollIntoView({ block: "start" });
+    card.classList.add("highlight");
 }
 
 //#endregion
@@ -354,4 +465,5 @@ function releaseGalleryUrls(){
 //#endregion
 
 render();
+revealFromHash();
 setupApp(render);

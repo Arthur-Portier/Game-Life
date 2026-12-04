@@ -1,12 +1,12 @@
 {
     "name": "GameLife",
     "short_name": "GameLife",
-    "description": "My life as a video game: projects, habits, XP and loot.",
+    "description": "My life as a video game: quests, habits, XP and loot.",
     "display": "standalone",
-    "background_color": "#12141c",
+    "background_color": "#0b0d18",
     "scope": "./",
     "start_url": "./index.html",
-    "theme_color": "#12141c",
+    "theme_color": "#0b0d18",
     "orientation": "portrait-primary",
     "icons": [
         {

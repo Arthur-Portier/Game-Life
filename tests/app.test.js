@@ -50,7 +50,7 @@ test("sw.js : chaque fichier mis en cache existe, et aucun fichier de l'app n'es
         assert.ok(existsSync(new URL(file, root)), `sw.js met en cache "${file}", qui n'existe pas`);
     }
     const appFiles = ["index.html", "style.css", "manifeste.json"];
-    for (const folder of ["html", "js", "images"]){
+    for (const folder of ["html", "js", "images", "fonts"]){
         for (const name of readdirSync(new URL(`${folder}/`, root), { recursive: true })){
             const file = `${folder}/${name}`;
             if (statSync(new URL(file, root)).isFile()){

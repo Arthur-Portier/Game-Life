@@ -4,8 +4,10 @@ import { renderPlayer, el, assetUrl } from "./render.js";
 import { showToast } from "./ui.js";
 import { weapons } from "./weapons.js";
 import { setupApp } from "./pwa.js";
+import { setSound, playSound } from "./fx.js";
 
 const state = load();
+setSound(state.prefs.sound);
 
 const pullButton = document.getElementById("pull");
 const pullDialog = document.getElementById("pull-dialog");
@@ -36,6 +38,7 @@ function showPull(weapon, isNew){
     document.getElementById("pull-new").hidden = !isNew;
     document.getElementById("pull-equip").hidden = state.equipped === weapon.id;
     pullDialog.showModal();
+    playSound(weapon.rarity === 5 ? "legendary" : "pull");
 }
 
 document.getElementById("pull-close").addEventListener("click", () => pullDialog.close());

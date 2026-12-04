@@ -17,6 +17,7 @@ export function makeCard(state, today){
         date: today,
         projects: state.projects.map(project => ({
             title: project.title,
+            icon: project.icon ?? "",
             ...projectProgress(project), // ajoute done et total
             due: project.due,
         })),
@@ -67,6 +68,7 @@ export function sanitizeCard(card){
         date: isDateString(card.date) ? card.date : "",
         projects: objects(card.projects).map(project => ({
             title: text(project.title),
+            icon: [...text(project.icon)].slice(0, 4).join(""), // un emoji, pas un roman ([...] : ne coupe pas un emoji en deux)
             done: count(project.done),
             total: count(project.total),
             due: isDateString(project.due) ? project.due : "",

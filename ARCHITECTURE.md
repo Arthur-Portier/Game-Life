@@ -60,8 +60,12 @@ de `rollRarity` peuvent dire « 0.6 donne 3★ » sans dépendre de la chance.
     {
       id: "mq3xa1b2c3",            // stable : les preuves photo s'y rattachent
       title: "100 kg on the 3 lifts",
-      steps: [{ text: "Bench 70 kg", done: true }],
-      due: "2026-12-31",            // "" = pas de deadline
+      icon: "🏋️",                   // "" = 🎯 à l'affichage
+      steps: [
+        { text: "Bench 70 kg", done: true, doneOn: "2026-12-03" },  // doneOn : le jour où tu l'as cochée
+        { text: "Bench 80 kg", done: false }                        // pas cochée → pas de doneOn
+      ],
+      due: "2026-12-31",            // "" = pas de deadline (un jeu, un livre… à ton rythme)
       habits: [
         { id: "mq3xb4d5e6", title: "Gym", perWeek: 5, dates: ["2026-12-01", "2026-12-02"] }
       ]
@@ -69,7 +73,8 @@ de `rollRarity` peuvent dire « 0.6 donne 3★ » sans dépendre de la chance.
   ],
   inventory: [{ weaponId: 12, date: "2026-12-04" }],   // un objet par tirage
   equipped: 12,                                        // ou null
-  friends: [ /* cartes reçues (voir §7) */ ]
+  friends: [ /* cartes reçues (voir §7) */ ],
+  prefs: { sound: true }                               // réglages de l'appareil
 }
 ```
 
@@ -372,3 +377,82 @@ En local : `python3 -m http.server` à la racine, puis `http://localhost:8000` (
   par `projectXp`.
 - **Pity** du gacha : « 5★ garanti au 20e tirage sans 5★ », calculable depuis `inventory`, sans rien stocker de plus.
 - **React** (v2) : la boucle `state → render()` que tu connais maintenant est exactement ce que React automatise.
+
+---
+
+## 12. La refonte « RPG » et les quêtes sans deadline (décembre 2026)
+
+Ta demande : « l'app n'est pas assez agréable pour être utilisée tous les jours », et tu veux suivre ta partie
+d'Horizon Zero Dawn **sans deadline**, dans un style **RPG / jeu vidéo**. Voici ce qui a changé et pourquoi.
+
+### Suivre une progression sans deadline
+
+La deadline était déjà facultative, mais une quête sans deadline n'avait rien à montrer à la place (« No deadline »).
+Pour un jeu, ce qui motive, c'est **le chemin parcouru** et **la régularité**. D'où :
+
+| Ajout | Où | Pourquoi |
+|---|---|---|
+| `step.doneOn` (le jour où l'étape est cochée) | `markStep` dans `rules.js` | C'est un **fait** (on le stocke), pas un calcul. Tout le reste en découle. |
+| « Last progress yesterday » | `lastProgress` + `relativeDay` | Remplace la deadline : tu vois d'un coup d'œil si tu as délaissé une quête. |
+| « +3 this week » | `stepsDoneSince(project, weekStart(today))` | La récompense de la semaine, sans date limite. |
+| Tri des quêtes | `compareQuests` | D'abord les deadlines (elles pressent), puis les quêtes libres **les plus récemment avancées** : le jeu auquel tu joues remonte tout seul en haut. |
+| La prochaine étape mise en avant | `nextSteps(project, 1)` | Un jeu a 20 à 40 quêtes : la liste complète est repliée (`<details>`), seule la prochaine est en grand. |
+| Ajout rapide d'une étape | `addStepForm` (`projects.js`) | Tu débloques une quête que tu n'avais pas notée ? Une ligne, « Add », sans retaper toute la liste. |
+| Icône par quête (🎮, 🏋️, 📚…) | `project.icon`, boutons radio dans la fenêtre | On reconnaît ses quêtes sans lire. `normalizeIcon` n'accepte qu'un texte court (un emoji). |
+
+Pourquoi `markStep` renvoie une **nouvelle** étape au lieu de modifier l'ancienne ? Pour rester une fonction pure
+(testable sans navigateur). Le handler la range à la même place : `project.steps[index] = markStep(step, done, today)`.
+`doneOn` n'existe que sur une étape cochée (décocher l'efface), et `normalizeState` applique la même règle aux vieilles
+sauvegardes. Une étape cochée **avant** cette version n'a pas de date : elle compte dans l'XP, mais pas dans
+« dernière progression ». C'est honnête, on ne s'invente pas une date.
+
+### L'accueil : la boucle de tous les jours
+
+Le scénario visé : tu finis ta session de jeu, tu ouvres l'app, **un toucher**, c'est noté, et c'est gratifiant.
+
+- **« Quests in progress »** : chaque quête en cours avec sa barre, sa prochaine étape et un gros losange doré.
+  Le toucher valide l'étape (`completeStep` dans `home.js`).
+- **Undo** dans le toast (accueil **et** page Quests) : un doigt qui glisse ne doit pas coûter une quête cochée par erreur.
+  Undo retrouve l'étape par référence (`indexOf`) : si elle a été modifiée entre-temps, il ne fait rien plutôt que de
+  défaire la mauvaise. Les deux pages passent par la même fonction, `checkStep` (`ui.js`), pour ne jamais diverger.
+- **Anti double toucher** : `render()` remplace le bouton touché par un nouveau qui porte déjà l'étape *suivante* ;
+  vérifier `step.done` ne protège donc de rien. `checkStep` ignore toute coche pendant 600 ms après la précédente.
+- **L'ordre ne bouge pas sous ton doigt** : `compareQuests` remonterait la quête que tu viens d'avancer, et le toucher
+  suivant tomberait sur une autre. `questOrder()` (`render.js`) fige l'ordre tant que la page est ouverte
+  (`orderByIds`, testée) et le recalcule à chaque retour dans l'app. Une quête qu'on vient de créer passe devant.
+- **« Add a step »** garde le clavier ouvert après un ajout (on remet le focus dans le même geste) et ce que tu as
+  commencé à taper survit à un `render()` (`stepDrafts`, un état d'affichage comme `openSteps`).
+- Toucher le titre ouvre la carte sur la page Quests (`projects.html#p-<id>`), liste dépliée et carte illuminée.
+
+### Le style RPG (`style.css`)
+
+- **Les cadres** : 8 petits dégradés d'une seule couleur posés aux 4 coins dessinent des équerres dorées,
+  comme un HUD de jeu. C'est la variable `--brackets`, déclarée sur `.frame, .card, .panel, dialog` (et pas sur `:root`) :
+  une variable qui en utilise une autre est calculée là où elle est déclarée, donc la déclarer sur l'élément permet
+  aux cartes d'avoir des coins plus discrets (`--bracket-color`).
+- **La police Cinzel** (titres, boutons, onglets) est **dans le dépôt** (`fonts/`, licence libre SIL OFL dans `fonts/OFL.txt`) :
+  une police chargée depuis Google ne marcherait pas hors ligne. Le texte courant reste la police du système (lisible).
+- **La barre d'XP** : graduations tous les 10 % (`repeating-linear-gradient`), un reflet qui passe (`::after` animé).
+- **Les cases à cocher** deviennent des losanges (`appearance: none` + `rotate(45deg)`), dorés une fois cochés.
+- **Les icônes d'onglets** (`images/icons/*.svg`) sont dessinées pour l'app (aucune image d'un vrai jeu) et utilisées
+  comme **pochoir** (`mask`) : leur couleur vient de `currentColor`, donc l'onglet actif les rend dorées.
+- **Rien de copié d'Horizon** : ni logo, ni image, ni nom. C'est une ambiance « menu de RPG » originale.
+
+### Les effets (`js/fx.js`)
+
+- **« +50 XP » qui s'envole** et des étincelles, depuis la case touchée. La position est mesurée **avant** `render()`,
+  parce que `render()` recrée la liste : l'ancienne case n'est plus à l'écran et n'a plus de position.
+- **Écran « LEVEL UP » / « QUEST COMPLETE »** : un `popover`, pour passer au-dessus de tout (même d'une fenêtre ouverte).
+  Il se ferme d'un toucher ou tout seul.
+- **Les sons** sont fabriqués par le navigateur (Web Audio : un oscillateur par note), pas des fichiers : rien à télécharger.
+  `navigator.audioSession.type = "ambient"` : sur iPhone, ils **respectent le bouton silencieux** et ne coupent pas ta musique.
+  Réglage ⚙️ → Sound (stocké dans `state.prefs`).
+- `prefers-reduced-motion` (Réglages → Accessibilité → Animation) coupe les animations décoratives.
+
+Ce qui est **testé** (`npm test`, 63 tests) : toutes les nouvelles règles (`markStep`, `nextSteps`, `lastProgress`,
+`lastStepDone`, `stepsDoneSince`, `relativeDay` y compris au changement d'heure, `compareQuests`, `orderByIds`,
+`isProjectFinished`), la migration (`icon`, `doneOn`, `prefs`) et l'icône des cartes d'amis.
+Le reste (DOM, sons, animations) a été vérifié dans Chrome avec un écran d'iPhone simulé (375×667 et 390×844) :
+24 contrôles sur les nouveautés (double toucher, Undo, ordre figé, focus du champ, lien depuis l'accueil, police, icônes),
+le banc de la v1 (149 contrôles) adapté aux nouveaux textes, des captures de chaque écran, aucune erreur dans la console.
+Une relecture en 4 angles (logique JS, iPhone/PWA, données, visuel) a trouvé 18 problèmes réels, tous corrigés.

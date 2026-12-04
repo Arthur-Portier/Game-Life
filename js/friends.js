@@ -93,9 +93,9 @@ function friendCard(friend, today){
         for (const project of friend.projects){
             const progress = project.total > 0 ? ` — ${project.done}/${project.total}` : "";
             const deadline = project.due ? ` · ${deadlineLabel(daysLeft(project.due, today))}` : "";
-            list.append(el("li", "", `${project.title}${progress}${deadline}`));
+            list.append(el("li", "", `${project.icon || "🎯"} ${project.title}${progress}${deadline}`));
         }
-        card.append(el("h4", "card-subtitle", "Projects"), list);
+        card.append(el("h4", "card-subtitle", "Quests"), list);
     }
 
     if (friend.habits.length > 0){

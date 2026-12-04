@@ -2,51 +2,52 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#12141c">
-    <title>Game Life · Friends</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0d18">
+    <title>Game Life · Guild</title>
     <script type="module" src="../js/friends.js"></script>
     <link rel="stylesheet" href="../style.css">
+    <link rel="preload" href="../fonts/Cinzel.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="manifest" href="../manifeste.json">
     <link rel="icon" href="../images/gojo-192.png">
     <link rel="apple-touch-icon" href="../images/gojo-192.png">
 </head>
 <body>
     <main>
-        <header class="player">
-            <h1 id="name"></h1>
-            <h2 id="level"></h2>
-            <div id="piste">
-                <div id="remplissage"></div>
+        <header class="player frame">
+            <div class="crest" aria-label="Level"><span class="crest-label">LV</span><span id="level"></span></div>
+            <div class="player-info">
+                <h1 id="name"></h1>
+                <div id="piste"><div id="remplissage"></div></div>
+                <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
             </div>
-            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
         </header>
         <div class="scroll">
-            <section class="panel">
+            <section class="panel frame">
                 <h3>My card</h3>
-                <p class="hint">Send it to a friend: they paste it in their GameLife to see your level, projects and streaks. Send a new one whenever you progress.</p>
+                <p class="hint">Send it to a friend: they paste it in their GameLife to see your level, quests and streaks. Send a new one whenever you progress.</p>
                 <button id="share-card" class="primary" type="button">Share my card</button>
                 <details id="my-code-details">
                     <summary>Show the code</summary>
                     <textarea id="my-code" readonly rows="4" aria-label="My card code"></textarea>
                 </details>
             </section>
-            <section class="panel">
+            <section class="panel frame">
                 <h3>Add a friend</h3>
                 <form id="friend-form">
                     <textarea name="code" rows="3" required placeholder="Paste your friend's card here (GL1.…)" aria-label="Friend's card code"></textarea>
                     <button type="submit">Add friend</button>
                 </form>
             </section>
-            <h3 class="section-title">Friends</h3>
+            <h3 class="section-title">Guild members</h3>
             <p id="no-friends" class="empty">No friend yet.</p>
             <ul id="friends-list" class="cards"></ul>
         </div>
         <nav class="onglets">
-            <a href="../index.html"><span aria-hidden="true">🏠</span>Home</a>
-            <a href="projects.html"><span aria-hidden="true">🎯</span>Projects</a>
-            <a href="friends.html" aria-current="page"><span aria-hidden="true">👥</span>Friends</a>
-            <a href="inventory.html"><span aria-hidden="true">🎒</span>Inventory</a>
+            <a href="../index.html"><span class="icon icon-hero" aria-hidden="true"></span>Hero</a>
+            <a href="projects.html"><span class="icon icon-quests" aria-hidden="true"></span>Quests</a>
+            <a href="friends.html" aria-current="page"><span class="icon icon-guild" aria-hidden="true"></span>Guild</a>
+            <a href="inventory.html"><span class="icon icon-armory" aria-hidden="true"></span>Armory</a>
         </nav>
     </main>
 </body>

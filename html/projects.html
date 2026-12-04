@@ -2,28 +2,29 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#12141c">
-    <title>Game Life · Projects</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0d18">
+    <title>Game Life · Quests</title>
     <script type="module" src="../js/projects.js"></script>
     <link rel="stylesheet" href="../style.css">
+    <link rel="preload" href="../fonts/Cinzel.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="manifest" href="../manifeste.json">
     <link rel="icon" href="../images/gojo-192.png">
     <link rel="apple-touch-icon" href="../images/gojo-192.png">
 </head>
 <body>
     <main>
-        <header class="player">
-            <h1 id="name"></h1>
-            <h2 id="level"></h2>
-            <div id="piste">
-                <div id="remplissage"></div>
+        <header class="player frame">
+            <div class="crest" aria-label="Level"><span class="crest-label">LV</span><span id="level"></span></div>
+            <div class="player-info">
+                <h1 id="name"></h1>
+                <div id="piste"><div id="remplissage"></div></div>
+                <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
             </div>
-            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
         </header>
-        <button id="new-project" class="primary" type="button">+ New project</button>
+        <button id="new-project" class="primary" type="button">+ New quest</button>
         <div class="scroll">
-            <p id="no-projects" class="empty" hidden>No project yet. Create your first one: a goal, its steps, a deadline.</p>
+            <p id="no-projects" class="empty" hidden>No quest yet. Create your first one: a game to finish, a goal to reach, its steps, and a deadline only if you want one.</p>
             <ul id="projects-steps" class="cards"></ul>
             <details id="completed-section" class="completed" hidden>
                 <summary>Completed (<span id="completed-count">0</span>)</summary>
@@ -31,23 +32,40 @@
             </details>
         </div>
         <nav class="onglets">
-            <a href="../index.html"><span aria-hidden="true">🏠</span>Home</a>
-            <a href="projects.html" aria-current="page"><span aria-hidden="true">🎯</span>Projects</a>
-            <a href="friends.html"><span aria-hidden="true">👥</span>Friends</a>
-            <a href="inventory.html"><span aria-hidden="true">🎒</span>Inventory</a>
+            <a href="../index.html"><span class="icon icon-hero" aria-hidden="true"></span>Hero</a>
+            <a href="projects.html" aria-current="page"><span class="icon icon-quests" aria-hidden="true"></span>Quests</a>
+            <a href="friends.html"><span class="icon icon-guild" aria-hidden="true"></span>Guild</a>
+            <a href="inventory.html"><span class="icon icon-armory" aria-hidden="true"></span>Armory</a>
         </nav>
     </main>
 
     <dialog id="project-dialog">
         <form id="project-form" method="dialog">
-            <h3 id="project-dialog-title">New project</h3>
-            <label>Title <input name="title" required maxlength="60"></label>
-            <label><span>Steps <span class="hint">(one per line)</span></span>
-                <textarea name="steps" placeholder="Bench 70 kg&#10;Bench 75 kg&#10;Bench 80 kg"></textarea>
+            <h3 id="project-dialog-title">New quest</h3>
+            <label>Title <input name="title" required maxlength="60" placeholder="Finish my game"></label>
+            <fieldset class="icon-picker">
+                <legend>Icon</legend>
+                    <label><input type="radio" name="icon" value="🎮"><span>🎮</span></label>
+                    <label><input type="radio" name="icon" value="🎯" checked><span>🎯</span></label>
+                    <label><input type="radio" name="icon" value="🏋️"><span>🏋️</span></label>
+                    <label><input type="radio" name="icon" value="📚"><span>📚</span></label>
+                    <label><input type="radio" name="icon" value="🎨"><span>🎨</span></label>
+                    <label><input type="radio" name="icon" value="🎹"><span>🎹</span></label>
+                    <label><input type="radio" name="icon" value="🎾"><span>🎾</span></label>
+                    <label><input type="radio" name="icon" value="💻"><span>💻</span></label>
+                    <label><input type="radio" name="icon" value="🧠"><span>🧠</span></label>
+                    <label><input type="radio" name="icon" value="💰"><span>💰</span></label>
+                    <label><input type="radio" name="icon" value="✈️"><span>✈️</span></label>
+                    <label><input type="radio" name="icon" value="🏆"><span>🏆</span></label>
+            </fieldset>
+            <label><span>Steps <span class="hint">(one per line, in order)</span></span>
+                <textarea name="steps" rows="6" placeholder="Main quest 1&#10;Main quest 2&#10;Main quest 3"></textarea>
             </label>
-            <label>Deadline <input name="due" type="date"></label>
+            <label><span>Deadline <span class="hint">(optional: leave empty to play at your own pace)</span></span>
+                <span class="date-row"><input name="due" type="date"><button id="clear-due" type="button" class="chip">No deadline</button></span>
+            </label>
             <button id="confirm-project-creation" class="primary" type="submit">Save</button>
-            <button id="delete-project" class="danger" type="button" hidden>Delete project</button>
+            <button id="delete-project" class="danger" type="button" hidden>Delete quest</button>
             <button id="cancel-project-creation" type="button">Cancel</button>
         </form>
     </dialog>
@@ -76,7 +94,7 @@
 
     <dialog id="gallery-dialog" class="gallery">
         <h3 id="gallery-title">Proofs</h3>
-        <p id="gallery-empty" class="empty" hidden>No proof yet. Use “📷 Add proof” on the project.</p>
+        <p id="gallery-empty" class="empty" hidden>No proof yet. Use “📷 Add proof” on the quest.</p>
         <ul id="gallery-list" class="gallery-list"></ul>
         <button id="close-gallery" type="button">Close</button>
     </dialog>

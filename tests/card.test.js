@@ -26,7 +26,7 @@ const expected = {
     level: 2,
     xp: 240,
     date: "2026-12-04",
-    projects: [{title: "Force 💪 é", done: 1, total: 2, due: "2026-12-31"}],
+    projects: [{title: "Force 💪 é", icon: "", done: 1, total: 2, due: "2026-12-31"}],
     habits: [{title: "Gym", perWeek: 3, week: 1, streak: 1}],
     weapons: [3, 12],
     equipped: 12,
@@ -74,7 +74,7 @@ test("sanitizeCard(card): ne garde que les champs attendus, avec le bon type.", 
         level: 1,
         xp: 0,
         date: "",
-        projects: [{title: "<img src=x onerror=alert(1)>", done: 2, total: 1, due: ""}],
+        projects: [{title: "<img src=x onerror=alert(1)>", icon: "", done: 2, total: 1, due: ""}],
         habits: [],
         weapons: [1],
         equipped: null,
@@ -93,4 +93,9 @@ test("upsertFriend(friends, card): ajoute, ou remplace à la même place (même 
     const friends = [a];
     upsertFriend(friends, b);
     assert.deepEqual(friends, [a], "le tableau de départ ne doit pas être modifié");
+});
+
+test("sanitizeCard(card): l'icône d'une quête reste un emoji court.", () => {
+    const card = sanitizeCard({id: "x", name: "Bob", projects: [{title: "HZD", icon: "🎮"}, {title: "Long", icon: "🎮🎮🎮🎮🎮🎮"}, {title: "Bad", icon: 42}]});
+    assert.deepEqual(card.projects.map(project => project.icon), ["🎮", "🎮🎮🎮🎮", ""]);
 });

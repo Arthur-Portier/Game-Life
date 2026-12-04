@@ -1,10 +1,11 @@
 // Interactions partagées par plusieurs pages : messages (toast), annonce de l'XP gagnée,
 // ajout d'une preuve photo/vidéo, et cocher une habitude.
-import { levelFromXp, currencyEarned, todayString, totalXp, setDateDone, habitWeekCount } from "./rules.js";
+import { levelFromXp, currencyEarned, todayString, totalXp, setDateDone, habitWeekCount, markStep, isProjectFinished } from "./rules.js";
 import { save } from "./storage.js";
 import { addProof } from "./proofs.js";
+import { celebrate, hideCelebration, floatText, burst, playSound } from "./fx.js";
 
-//#region toast : petit message en bas de l'écran, avec un bouton d'action optionnel
+//#region toast : petit message en bas de l'écran, avec un ou plusieurs boutons d'action optionnels
 
 let toast = null;
 let toastTimer = 0;
@@ -12,7 +13,9 @@ let toastTimer = 0;
 // même au-dessus d'un <dialog> ouvert (sinon il serait caché derrière son fond noir).
 const canPopover = typeof HTMLElement.prototype.showPopover === "function";
 
+// action = null, un bouton {label, onClick}, ou une liste de boutons (ex. « Undo » + « 📷 Proof »).
 export function showToast(message, action = null){
+    const actions = action === null ? [] : [action].flat();
     if (toast === null){
         toast = document.createElement("div");
         toast.className = "toast";
@@ -25,13 +28,13 @@ export function showToast(message, action = null){
     const text = document.createElement("span");
     text.textContent = message;
     toast.replaceChildren(text);
-    if (action !== null){
+    for (const { label, onClick } of actions){
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = action.label;
+        button.textContent = label;
         button.addEventListener("click", () => {
             hideToast();
-            action.onClick();
+            onClick();
         });
         toast.append(button);
     }
@@ -43,7 +46,7 @@ export function showToast(message, action = null){
     }
     toast.classList.add("visible");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, action !== null ? 6000 : 3000);
+    toastTimer = setTimeout(hideToast, actions.length > 0 ? 6000 : 3000);
 }
 
 function hideToast(){
@@ -57,16 +60,49 @@ function hideToast(){
 }
 
 // Compare l'XP avant/après une action et dit ce qui a changé : gain, perte, niveau, monnaie.
-export function announceXp(xpBefore, xpAfter, { note = "", action = null } = {}){
+// Options :
+// - origin : position (getBoundingClientRect) de ce qu'on vient de toucher → « +50 XP » s'envole de là ;
+// - questDone : titre de la quête que cette action vient de terminer → écran « Quest complete » ;
+// - note / action : texte et bouton(s) en plus dans le toast.
+export function announceXp(xpBefore, xpAfter, { note = "", action = null, origin = null, questDone = "" } = {}){
     const parts = [];
     const delta = xpAfter - xpBefore;
-    if (delta !== 0){
-        parts.push(`${delta > 0 ? "+" : ""}${delta} XP`);
-    }
     const levelBefore = levelFromXp(xpBefore).level;
     const levelAfter = levelFromXp(xpAfter).level;
+    const gems = currencyEarned(levelAfter) - currencyEarned(levelBefore);
+    const celebrating = questDone !== "" || levelAfter > levelBefore;
+    if (delta < 0){
+        hideCelebration(); // Undo / décocher : l'écran « Quest complete » n'a plus lieu d'être
+    }
+    if (delta !== 0){
+        const text = `${delta > 0 ? "+" : ""}${delta} XP`;
+        // L'XP s'envole depuis la case touchée ; sinon (ou sous un écran de fête qui la cacherait) elle va dans le toast.
+        if (origin !== null && !celebrating){
+            floatText(origin, text, delta > 0 ? "gain" : "loss");
+            if (delta > 0){
+                burst(origin);
+            }
+        }
+        else {
+            parts.push(text);
+        }
+    }
+    if (questDone !== ""){
+        celebrate({
+            kind: "quest",
+            kicker: "Quest complete",
+            big: questDone,
+            lines: levelAfter > levelBefore ? [`Level ${levelAfter} reached · +${gems} 💎`] : [`+${delta} XP`],
+        });
+    }
+    else if (levelAfter > levelBefore){
+        celebrate({ kind: "level", kicker: "Level up", big: String(levelAfter), lines: [`+${gems} 💎 · a new pull awaits`] });
+    }
+    else if (origin !== null){
+        playSound(delta >= 0 ? "check" : "uncheck");
+    }
     if (levelAfter > levelBefore){
-        parts.push(`Level ${levelAfter}! +${currencyEarned(levelAfter) - currencyEarned(levelBefore)} 💎`);
+        parts.push(`Level ${levelAfter}! +${gems} 💎`);
     }
     else if (levelAfter < levelBefore){
         parts.push(`Back to level ${levelAfter}`);
@@ -127,11 +163,62 @@ export function proofAction(projectId, label, onSaved){
 
 //#endregion
 
+//#region étapes : cocher, décocher, annuler (accueil + page Quests)
+
+// Un double toucher rapide ne doit valider qu'UNE étape. Vérifier « step.done » ne suffit pas :
+// render() remplace aussitôt le bouton touché par un nouveau, qui porte déjà l'étape SUIVANTE.
+// Donc : après une coche, on ignore toute autre coche pendant un court instant, sur toute la page.
+const TAP_LOCK_MS = 600;
+let tapLockUntil = 0;
+
+// Coche (isDone = true) ou décoche une étape : markStep → save → render → effets + toast.
+// Le toast d'une coche propose « Undo » (un doigt qui glisse) et « 📷 Proof ».
+// Renvoie false si le toucher a été ignoré (la page remet alors sa case dans le bon état).
+export function checkStep(state, project, step, isDone, render, origin = null){
+    const index = project.steps.indexOf(step);
+    if (index === -1 || step.done === isDone || performance.now() < tapLockUntil){
+        return false;
+    }
+    tapLockUntil = performance.now() + TAP_LOCK_MS;
+    const today = todayString(new Date());
+    const xpBefore = totalXp(state);
+    const wasFinished = isProjectFinished(project);
+    const changed = markStep(step, isDone, today);
+    project.steps[index] = changed;
+    save(state);
+    render();
+    if (!isDone){
+        announceXp(xpBefore, totalXp(state), { origin });
+        return true;
+    }
+    const undo = { label: "Undo", onClick: () => {
+        const at = project.steps.indexOf(changed);
+        if (at === -1){
+            return; // l'étape a été modifiée entre-temps : on ne défait pas autre chose à sa place
+        }
+        const xpNow = totalXp(state);
+        project.steps[at] = markStep(changed, false, today);
+        save(state);
+        render();
+        announceXp(xpNow, totalXp(state), { note: "Undone" });
+    } };
+    announceXp(xpBefore, totalXp(state), {
+        origin,
+        questDone: !wasFinished && isProjectFinished(project) ? project.title : "",
+        note: `✓ ${step.text}`,
+        action: [undo, proofAction(project.id, step.text, render)],
+    });
+    return true;
+}
+
+//#endregion
+
 //#region habitudes
 
 // Cocher / décocher un jour d'une habitude (accueil + page Projects) :
 // modifier state → save → render → dire ce que ça a rapporté.
-export function setHabitDay(state, project, habit, date, done, render){
+// origin : position de la case touchée, pour l'effet « +10 XP » (voir announceXp).
+export function setHabitDay(state, project, habit, date, done, render, origin = null){
     const xpBefore = totalXp(state);
     const weekBefore = habitWeekCount(habit, date);
     habit.dates = setDateDone(habit.dates, date, done);
@@ -142,6 +229,7 @@ export function setHabitDay(state, project, habit, date, done, render){
     announceXp(xpBefore, totalXp(state), {
         note: goalReached ? "Week goal reached! 🔥" : "",
         action: done && isToday ? proofAction(project.id, habit.title, render) : null,
+        origin,
     });
 }
 

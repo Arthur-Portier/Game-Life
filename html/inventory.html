@@ -2,26 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#12141c">
-    <title>Game Life · Inventory</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0d18">
+    <title>Game Life · Armory</title>
     <script type="module" src="../js/inventory.js"></script>
     <link rel="stylesheet" href="../style.css">
+    <link rel="preload" href="../fonts/Cinzel.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="manifest" href="../manifeste.json">
     <link rel="icon" href="../images/gojo-192.png">
     <link rel="apple-touch-icon" href="../images/gojo-192.png">
 </head>
 <body>
     <main>
-        <header class="player">
-            <h1 id="name"></h1>
-            <h2 id="level"></h2>
-            <div id="piste">
-                <div id="remplissage"></div>
+        <header class="player frame">
+            <div class="crest" aria-label="Level"><span class="crest-label">LV</span><span id="level"></span></div>
+            <div class="player-info">
+                <h1 id="name"></h1>
+                <div id="piste"><div id="remplissage"></div></div>
+                <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
             </div>
-            <p class="stats"><span id="xp"></span><span id="wallet"></span></p>
         </header>
-        <section class="panel gacha">
+        <section class="panel frame gacha">
             <div>
                 <p id="pull-hint"></p>
                 <p class="hint">+10 💎 per level · 3★ 60% · 4★ 30% · 5★ 10%</p>
@@ -34,10 +35,10 @@
             <p class="hint center">Tap a weapon you own to equip it: it stands next to you on the home screen.</p>
         </div>
         <nav class="onglets">
-            <a href="../index.html"><span aria-hidden="true">🏠</span>Home</a>
-            <a href="projects.html"><span aria-hidden="true">🎯</span>Projects</a>
-            <a href="friends.html"><span aria-hidden="true">👥</span>Friends</a>
-            <a href="inventory.html" aria-current="page"><span aria-hidden="true">🎒</span>Inventory</a>
+            <a href="../index.html"><span class="icon icon-hero" aria-hidden="true"></span>Hero</a>
+            <a href="projects.html"><span class="icon icon-quests" aria-hidden="true"></span>Quests</a>
+            <a href="friends.html"><span class="icon icon-guild" aria-hidden="true"></span>Guild</a>
+            <a href="inventory.html" aria-current="page"><span class="icon icon-armory" aria-hidden="true"></span>Armory</a>
         </nav>
     </main>
 
